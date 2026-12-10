@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GIKI Scoot">
+<meta name="theme-color" content="#0E3322">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>if ('serviceWorker' in navigator && window.isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<title>GIKI Scoot</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--page);color:var(--light);font-family:Roboto,'Segoe UI',system-ui,sans-serif;overflow:hidden;overflow:clip}
+:root{--vw:1vw;--vh:1vh;--side:340px;--ink:#0B2A1C;--amber:#F2C94C}
+/* colour tokens: dark is the slides' look; light is set by html[data-theme=light]. --light is the main text colour, --accent is green text and icons */
+:root,.dark{color-scheme:dark;--page:#071a11;--bg:#0E3322;--card:#123D28;--line:#2a6247;--pillline:#2f6b4c;--mint:#7BE0A4;--accent:#7BE0A4;--light:#F4FAF6;--muted:#A9D6BC;--dim:#7fa892;
+  --glass:#0E3322ee;--overlay:#0E3322f4;--tabbar:#0B2A1C;--divider:#1f4d36;--icbg:#1a4a32;--sunken:#0B2A1C;--switch-off:#2a4a3a;--knob:#cfe3d7;--danger:#FF9C92;--warn:#F2C94C;
+  --tint:#7BE0A422;--sh:#0005;--mapbg:#0A2418;--btn2:#F4FAF6;--btn2-ink:#0B2A1C;--toast-bg:#F4FAF6;--toast-fg:#0B2A1C;--toast-ic:#1F7A4D}
+html[data-theme=light]{color-scheme:light;--page:#DCE7E0;--bg:#F2F7F3;--card:#FFFFFF;--line:#D5E4DA;--pillline:#C9DBCF;--mint:#6BD898;--accent:#18784A;--light:#10291D;--muted:#55715F;--dim:#7D978A;
+  --glass:#FFFFFFF0;--overlay:#F2F7F3F6;--tabbar:#FFFFFF;--divider:#E4EEE7;--icbg:#E2F3E8;--sunken:#E7F0EA;--switch-off:#CAD9D0;--knob:#FFFFFF;--danger:#C8372D;--warn:#9A6A00;
+  --tint:#18784A16;--sh:#0E332224;--mapbg:#D3E2D8;--btn2:#10291D;--btn2-ink:#F4FAF6;--toast-bg:#10291D;--toast-fg:#F4FAF6;--toast-ic:#7BE0A4}
+.dark{color:var(--light)}
+/* theme change: a circle of the new theme grows from the tapped control (view transitions), or a quick crossfade where those are missing */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.theming *,html.theming *::after{transition:background-color .35s,color .35s,border-color .35s,box-shadow .35s !important}
+/* the app surface: analyseScreen() sets its logical size and scale so it always fills the screen exactly */
+#app{position:fixed;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0;overflow:hidden;overflow:clip;background:var(--bg)}
+/* iPhone notch and home bar: the app is laid out inside the safe area; the strips outside it take the screen's colour */
+#safe{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html.notched,html.notched body{background:var(--bg)}
+#homebar{position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom);background:var(--bg);pointer-events:none}
+html.tabbed #homebar{background:var(--tabbar)}
+.h{font-weight:900;letter-spacing:-.2px}
+.muted{color:var(--muted)}
+.mint{color:var(--accent)}
+svg.i{display:inline-block;vertical-align:middle;flex:none}
+button{font-family:inherit}
+
+.screen{position:absolute;inset:0;background:var(--bg);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;overflow:clip}
+.screen.on{opacity:1;visibility:visible;pointer-events:auto}
+.screen.leaving{opacity:1;visibility:visible;pointer-events:none}
+.screen:not(.on):not(.leaving) *{animation-play-state:paused}
+.flow{display:flex;flex-direction:column;overflow-y:auto !important;padding:28px max(20px,calc(50% - 290px)) 22px}
+.spacer{flex:1 1 0;min-height:14px}
+
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--pillline);border-radius:999px;padding:7px 13px;font-size:15px;white-space:nowrap}
+.card{position:relative;border-radius:26px;background:var(--card);border:1px solid var(--line);padding:20px}
+.btn{position:relative;flex:none;width:100%;height:60px;border-radius:21px;background:var(--mint);color:var(--ink);font-size:21px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:10px;border:0;transition:transform .12s ease,filter .2s}
+.btn:active,.tap:active{transform:scale(.97)}
+.btn.white{background:var(--btn2);color:var(--btn2-ink)}
+.btn.dim{filter:saturate(.3) brightness(.75)}
+.btn.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #7BE0A499}50%{box-shadow:0 0 0 12px #7BE0A400}}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wrap{display:flex;flex-wrap:wrap;gap:8px}
+
+/* map */
+.mapbox{position:absolute;inset:0;touch-action:none;background:var(--mapbg);cursor:grab}
+.mapbox svg{width:100%;height:100%;display:block}
+.mapctl{position:absolute;right:14px;display:flex;flex-direction:column;gap:8px;z-index:3;transition:bottom .2s}
+.mapctl div{width:42px;height:42px;border-radius:14px;background:var(--glass);border:1px solid var(--pillline);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px var(--sh)}
+
+/* bottom panel over the map: sizes itself to its content, so nothing inside is ever cut off */
+.panel{position:absolute;left:max(0px,calc(50% - 280px));right:max(0px,calc(50% - 280px));bottom:0;padding:0 16px 20px;display:flex;flex-direction:column;gap:12px;pointer-events:none;max-height:calc(100% - 70px)}
+.panel>*{pointer-events:auto}
+.panel .card{overflow-y:auto;min-height:0}
+
+.search{position:absolute;top:16px;left:max(16px,calc(50% - 264px));right:max(16px,calc(50% - 264px));height:54px;border-radius:20px;background:var(--glass);display:flex;align-items:center;gap:11px;padding:0 9px 0 16px;font-size:17px;box-shadow:0 6px 20px var(--sh);z-index:3}
+.search .pill{margin-left:auto}
+.search #whereTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* sheets */
+.scrim{position:absolute;inset:0;background:#0009;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{visibility:hidden;position:absolute;left:max(0px,calc(50% - 290px));right:max(0px,calc(50% - 290px));bottom:0;background:var(--bg);border-top:1px solid var(--line);border-radius:28px 28px 0 0;padding:14px 18px 24px;transform:translateY(105%);transition:transform .33s cubic-bezier(.2,.8,.2,1),visibility 0s .33s;z-index:41;max-height:86%;overflow-y:auto}
+.sheet.on{transform:none;visibility:visible;transition:transform .33s cubic-bezier(.2,.8,.2,1)}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--pillline);margin:0 auto 14px}
+.item{display:flex;align-items:center;gap:13px;padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--line);margin-bottom:9px}
+.num{width:36px;height:36px;border-radius:50%;background:#1F7A4D;color:#F4FAF6;border:2px solid #F4FAF6;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;flex:none}
+.item.off{opacity:.45}
+
+#toast{position:absolute;left:max(16px,calc(50% - 260px));right:max(16px,calc(50% - 260px));top:16px;z-index:90;background:var(--toast-bg);color:var(--toast-fg);border-radius:18px;padding:13px 16px;font-size:15px;font-weight:600;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px #0006;transform:translateY(calc(-100% - 60px));visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s}
+#toast.on{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+
+/* scan */
+#scan{background:#06140d;display:flex;flex-direction:column;align-items:center;padding:22px 20px}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.fakecam{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#1d4a35 0,#0a1c14 55%,#050d09 100%)}
+.frame{position:relative;width:min(260px,calc(var(--vw)*60),calc(var(--vh)*38));aspect-ratio:1;flex:none}
+.frame i{position:absolute;width:20%;height:20%;border:5px solid var(--mint)}
+.frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:22px 0 0 0}
+.frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 22px 0 0}
+.frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 22px}
+.frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 22px 0}
+.scanline{position:absolute;left:6%;right:6%;height:3px;background:var(--mint);box-shadow:0 0 16px 4px #7BE0A488;border-radius:3px;animation:scan 2s ease-in-out infinite}
+@keyframes scan{0%,100%{top:6%}50%{top:93%}}
+.fakeqr{position:absolute;inset:22%;opacity:.16}
+.fakeqr svg{width:100%;height:100%}
+.topbtn{width:46px;height:46px;border-radius:50%;background:var(--glass);border:1px solid var(--pillline);display:flex;align-items:center;justify-content:center;flex:none}
+.z{position:relative;z-index:2}
+
+/* overlays */
+.overlay{position:absolute;inset:0;background:var(--overlay);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;z-index:60;padding:30px}
+.overlay.on{opacity:1;pointer-events:auto}
+.bigicon{width:96px;height:96px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;flex:none}
+.overlay.on .bigicon{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.spinner{width:54px;height:54px;border-radius:50%;border:5px solid var(--pillline);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ride */
+.ridetop{position:absolute;top:16px;left:max(16px,calc(50% - 264px));right:max(16px,calc(50% - 264px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;z-index:3;pointer-events:none}
+.banner{border-radius:16px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:9px;align-items:center;background:#F2C94C;color:#2a2205;transform:translateY(-10px);opacity:0;transition:all .3s;align-self:stretch}
+.banner.on{transform:none;opacity:1}
+.fare{font-size:68px;line-height:1.05;color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 15px;font-size:14px;font-weight:700;border:1px dashed var(--accent);color:var(--accent);background:transparent;touch-action:none}
+.chip.held{background:var(--mint);color:var(--ink)}
+
+/* receipt */
+.line{display:flex;justify-content:space-between;gap:12px;margin-top:13px;font-size:17px}
+.line:first-child{margin-top:0}
+.stars{display:flex;justify-content:center;gap:10px;margin:18px 0 8px}
+.stars span{opacity:.3;transition:opacity .15s,transform .15s}
+.stars span.on{opacity:1;transform:scale(1.08)}
+
+.hist{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--divider);font-size:15px}
+
+/* bottom tabs */
+#tabs{position:absolute;left:0;right:0;bottom:0;height:64px;background:var(--tabbar);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:30;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+#tabs.hide{transform:translateY(105%)}
+.tab{flex:0 1 200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:700;color:var(--dim);position:relative;transition:color .25s}
+.tab.on{color:var(--accent)}
+.tab.on svg{animation:tabpop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes tabpop{0%{transform:scale(.75) translateY(3px)}100%{transform:none}}
+#tabInd{position:absolute;top:0;left:0;width:0;height:3px;border-radius:0 0 4px 4px;background:var(--accent);transition:transform .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1)}
+.screen.tabbed{bottom:64px}
+
+/* lists, rows, switches (account & activity) */
+.section{font-size:12px;letter-spacing:1.3px;color:var(--muted);font-weight:800;margin:24px 4px 9px;text-transform:uppercase}
+.list{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;flex:none}
+.row{display:flex;align-items:center;gap:13px;padding:13px 15px;border-top:1px solid var(--divider);min-height:58px}
+.row:first-child{border-top:0}
+.ic{width:36px;height:36px;border-radius:12px;background:var(--icbg);display:flex;align-items:center;justify-content:center;flex:none}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:15.5px;font-weight:700}
+.row .t span{display:block;font-size:13px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v{color:var(--muted);font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.row.danger b{color:var(--danger)}
+.switch{width:46px;height:28px;border-radius:99px;background:var(--switch-off);position:relative;flex:none;transition:background .2s}
+.switch::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--knob);box-shadow:0 1px 3px #0003;transition:left .2s}
+.switch.on{background:var(--mint)}
+.switch.on::after{left:21px;background:#fff}
+.avatar{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#7BE0A4,#1F7A4D);color:#0B2A1C;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none;border:3px solid var(--card);box-shadow:0 0 0 2px var(--mint)}
+.badge{display:inline-flex;align-items:center;gap:5px;background:var(--tint);color:var(--accent);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.stats div{background:var(--bg);border-radius:14px;padding:10px 6px;text-align:center}
+.stats b{display:block;font-size:17px;font-weight:900}
+.stats span{font-size:11px;color:var(--muted)}
+.seg{position:relative;display:flex;background:var(--sunken);border:1px solid var(--line);border-radius:14px;padding:4px;flex:none}
+.seg div{position:relative;z-index:1;flex:1;text-align:center;padding:9px;border-radius:10px;font-weight:800;font-size:14px;color:var(--muted);transition:color .25s}
+.seg .on{color:var(--light)}
+.seg .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--card);box-shadow:0 2px 8px var(--sh);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+.seg[data-on=tx] .thumb{transform:translateX(100%)}
+.row.tap{transition:background .18s}
+.row.tap:active{background:var(--icbg)}
+.day{font-size:13px;font-weight:800;color:var(--muted);margin:18px 4px 8px}
+.field{margin-top:14px;text-align:left}
+.field label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px 4px;font-weight:700}
+input,select{user-select:text;-webkit-user-select:text;width:100%;background:var(--sunken);border:1px solid var(--line);border-radius:14px;color:var(--light);padding:13px 14px;font-size:16px;font-family:inherit;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.choice{display:flex;flex-wrap:wrap;gap:8px}
+.choice .pill.sel{background:var(--mint);color:var(--ink);border-color:var(--mint)}
+.minimap{height:170px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--mapbg)}
+.minimap svg{width:100%;height:100%;display:block}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin-bottom:8px;text-align:left}
+summary{font-weight:700;font-size:15px;list-style:none}
+details p{color:var(--muted);font-size:14px;line-height:1.5;margin:9px 0 0}
+.btn.ghost{background:transparent;color:var(--light);border:1px solid var(--pillline)}
+.btn.red{background:#E05A4F;color:#fff}
+.btnrow{display:flex;gap:10px}
+.btnrow>.btn{flex:1 1 0;width:auto;min-width:0}
+
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 15px 15px}
+.th{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px 9px;border-radius:15px;background:var(--sunken);border:1.5px solid var(--line);font-size:13px;font-weight:800;color:var(--muted);transition:border-color .25s,color .25s,background .25s,transform .12s}
+.th:active{transform:scale(.96)}
+.th.on{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+.th .pv{width:54px;height:36px;border-radius:9px;border:1px solid #0002;position:relative;overflow:hidden}
+.th .pv::before{content:'';position:absolute;left:7px;right:7px;bottom:6px;height:7px;border-radius:4px;background:#7BE0A4}
+.th .pv::after{content:'';position:absolute;left:7px;top:6px;width:24px;height:5px;border-radius:3px;background:currentColor;opacity:.55}
+.pv.light{background:#F2F7F3;color:#10291D}.pv.dark{background:#0E3322;color:#F4FAF6}.pv.system{background:linear-gradient(135deg,#F2F7F3 50%,#0E3322 50%);color:#7D978A}
+.pill.low{border-color:var(--warn);color:var(--warn)}
+.pill.low svg{color:var(--warn) !important}
+.hdr{display:flex;gap:8px;align-items:center}
+
+/* short screens (set by analyseScreen from the measured height): tighten spacing so every line still fits */
+html[data-short] .card{padding:15px}html[data-short] .fare{font-size:54px}html[data-short] .btn{height:54px;font-size:19px}
+html[data-short] .panel{gap:9px;padding-bottom:14px}html[data-short] .tight{margin-top:8px !important}
+html[data-tiny] .card{padding:12px 14px}html[data-tiny] .fare{font-size:42px}html[data-tiny] .btn{height:48px;font-size:17px;border-radius:17px}
+html[data-tiny] .search{height:48px}html[data-tiny] .panel{gap:8px;padding-bottom:10px}
+
+/* wide screens (tablets, phones on their side): the panel becomes a side column and the map fills the rest */
+html[data-layout=wide] .panel{left:16px;right:auto;width:var(--side);padding:0;bottom:16px;max-height:calc(100% - 88px)}
+html[data-layout=wide] .search,html[data-layout=wide] .ridetop{left:16px;right:auto;width:var(--side)}
+
+/* people who ask the phone for less motion get instant changes */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+<div id="safe"></div><div id="homebar"></div>
+<div id="app">
+
+<!-- ============================================================ splash -->
+<section class="screen on" id="splash" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px">
+  <div class="bigicon" style="width:118px;height:118px" id="splashIcon"></div>
+  <div class="h" style="font-size:40px;margin-top:22px">GIKI Scoot</div>
+  <div class="muted" style="font-size:16px;margin-top:6px">Campus e-scooters, docked and solar-charged</div>
+</section>
+
+<!-- ============================================================ welcome -->
+<section class="screen flow" id="welcome">
+  <div style="text-align:center"><span class="pill" style="font-size:13px;letter-spacing:1.5px;font-weight:700;color:var(--accent)">MS-131 · DEMO APP</span></div>
+  <div style="position:relative;display:flex;align-items:center;justify-content:center;margin:10px -10px 0;flex:0 1 auto;min-height:150px">
+    <div style="position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#7BE0A433 0,#7BE0A400 70%)"></div>
+    <img src="scooter_side.png" style="width:100%;max-width:340px;max-height:calc(var(--vh)*34);object-fit:contain;position:relative" alt="">
+  </div>
+  <div class="h" style="font-size:32px;line-height:1.1;margin-top:10px">Ride across campus in minutes</div>
+  <div class="muted" style="font-size:16px;margin-top:10px;line-height:1.4">Pick up a scooter at any of 8 docks, ride, and dock it again. Pay only for the distance.</div>
+  <div class="wrap" style="margin-top:16px">
+    <span class="pill" data-i="tag">PKR 50 + 8 per 100 m</span>
+    <span class="pill" data-i="parking">8 docks</span>
+    <span class="pill" data-i="gauge">20 km/h limit</span>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn tap" onclick="go('home')">Start riding</button>
+  <div class="muted" style="text-align:center;font-size:12px;margin-top:10px">Demo only: no real payments, scooters or location</div>
+</section>
+
+<!-- ============================================================ home / map -->
+<section class="screen tabbed" id="home">
+  <div id="homeMap"></div>
+  <div class="search tap" onclick="openDocks()">
+    <span data-i="search" data-c="#7BE0A4" data-s="22"></span><span class="muted" id="whereTxt">Find a dock near you</span>
+    <span class="pill tap" id="balPill" onclick="event.stopPropagation();openWallet()"><span data-i="bolt" data-c="#7BE0A4" data-s="15"></span><span id="homeBal">PKR 1,240</span></span>
+  </div>
+  <div class="mapctl" id="homeCtl">
+    <div class="tap" onclick="homeMV.zoomBy(1.4)"><span data-i="plus" data-c="#F4FAF6" data-s="20"></span></div>
+    <div class="tap" onclick="homeMV.zoomBy(1/1.4)"><span data-i="minus" data-c="#F4FAF6" data-s="20"></span></div>
+    <div class="tap" onclick="focusHome(true)"><span data-i="current-location" data-c="#7BE0A4" data-s="21"></span></div>
+  </div>
+  <div class="panel" id="homePanel">
+    <div class="card">
+      <div class="between"><div class="h" style="font-size:25px" id="dkName">Dock 1 · ACB</div><div class="pill" id="dkDist">200 m</div></div>
+      <div class="muted" style="font-size:15px;margin-top:4px" id="dkSub">Next to the Central Library</div>
+      <div class="wrap tight" style="margin-top:14px">
+        <div class="pill" style="font-size:16px"><span data-i="scooter-electric" data-c="#7BE0A4" data-s="19"></span><span id="dkScoot">3 scooters</span></div>
+        <div class="pill" style="font-size:16px"><span data-i="parking" data-c="#7BE0A4" data-s="19"></span><span id="dkFree">2 free slots</span></div>
+        <div class="pill" style="font-size:16px"><span data-i="battery-4" data-c="#7BE0A4" data-s="19"></span><span id="dkBatt">92% · 86% · 71%</span></div>
+      </div>
+      <div style="font-size:15px;margin-top:13px;line-height:1.4" class="muted tight" id="dkPrice">PKR 50 to unlock · PKR 8 per 100 m</div>
+    </div>
+    <button class="btn tap" onclick="startScan()"><span data-i="qrcode" data-c="#0B2A1C" data-s="27"></span> Scan to ride</button>
+  </div>
+</section>
+
+<!-- ============================================================ scan -->
+<section class="screen dark" id="scan">
+  <div class="fakecam" id="fakecam"></div>
+  <video id="cam" playsinline muted autoplay></video>
+  <div class="z" style="align-self:flex-start"><div class="topbtn tap" onclick="stopScan();go('home')"><span data-i="x" data-c="#F4FAF6" data-s="22"></span></div></div>
+  <div class="z" style="text-align:center;margin-top:10px">
+    <div class="h" style="font-size:25px">Scan the scooter's QR</div>
+    <div class="muted" style="font-size:15px;margin-top:6px">It's on the handlebar of every scooter</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="frame z"><i></i><i></i><i></i><i></i><div class="fakeqr" id="fakeqr"></div><div class="scanline"></div></div>
+  <div class="z" style="margin-top:22px"><span class="pill" id="scanAt">At Dock 1 · ACB</span></div>
+  <div class="spacer"></div>
+  <button class="btn tap z" onclick="scanned(17)"><span data-i="scooter-electric" data-c="#0B2A1C" data-s="26"></span> Use demo scooter 17</button>
+</section>
+
+<!-- ============================================================ ride -->
+<section class="screen" id="ride">
+  <div id="rideMap"></div>
+  <div class="ridetop">
+    <div class="pill" style="box-shadow:0 4px 14px #0005"><span data-i="clock" data-c="#7BE0A4" data-s="17"></span><span id="rideTo">Scooter 17 · 0:00</span></div>
+    <div class="banner" id="banner"><span data-i="alert-triangle" data-c="#2a2205" data-s="18"></span><span id="bannerTxt"></span></div>
+  </div>
+  <div class="mapctl" id="rideCtl">
+    <div class="tap" onclick="fitRide(true)"><span data-i="route" data-c="#7BE0A4" data-s="20"></span></div>
+  </div>
+  <div class="panel" id="ridePanel">
+    <div class="card" style="text-align:center;padding-top:16px">
+      <div class="muted" style="font-size:15px">Fare so far</div>
+      <div class="h fare" id="fare">PKR 50</div>
+      <div style="font-size:18px;margin-top:2px" id="fareSub">0.0 km · PKR 50 + 0 × PKR 8</div>
+      <div class="wrap tight" style="justify-content:center;margin-top:15px">
+        <div class="pill" style="font-size:15px"><span data-i="gauge" data-c="#7BE0A4" data-s="19"></span><span id="speed">0 km/h · limit 20</span></div>
+        <div class="pill" style="font-size:15px"><span data-i="battery-4" data-c="#7BE0A4" data-s="19"></span><span id="batt">86%</span></div>
+      </div>
+      <div class="muted tight" style="font-size:14px;margin-top:12px;line-height:1.4" id="rideHint">Nearest dock: Dock 1 · ACB</div>
+      <div class="tight" style="margin-top:12px"><span class="chip" id="throttle"><span data-i="bolt" data-c="currentColor" data-s="16"></span> Hold: full throttle</span></div>
+      <div class="muted tight" style="font-size:12px;margin-top:10px;opacity:.85"><span data-i="shield-check" data-c="#7BE0A4" data-s="13"></span> Tracker online · GPS + 4G · speed locked by tracker</div>
+    </div>
+    <button class="btn white tap dim" id="endBtn" onclick="endRide()"><span data-i="parking" data-c="currentColor" data-s="27"></span> End ride at a dock</button>
+  </div>
+</section>
+
+<!-- ============================================================ receipt -->
+<section class="screen flow" id="receipt">
+  <div style="text-align:center;margin-top:8px">
+    <div class="bigicon" style="display:inline-flex;width:76px;height:76px"><span data-i="receipt" data-c="#0B2A1C" data-s="42"></span></div>
+    <div class="h" style="font-size:30px;margin-top:12px">Ride complete</div>
+    <div class="muted" style="font-size:15px;margin-top:2px" id="rcRoute">Sports Complex → Tuck · 4 min</div>
+  </div>
+  <div class="card" style="margin-top:22px;flex:none">
+    <div class="line"><span class="muted">Unlock</span><span>PKR 50</span></div>
+    <div class="line"><span class="muted" id="rcDistL">Distance 1.0 km (10 × PKR 8)</span><span id="rcDist" style="white-space:nowrap">PKR 80</span></div>
+    <div class="line"><span class="muted">Time standing still</span><span>PKR 0</span></div>
+    <div style="height:1px;background:var(--line);margin:16px 0"></div>
+    <div class="between h" style="font-size:27px"><span>Total</span><span class="mint" id="rcTotal">PKR 130</span></div>
+    <div class="muted" style="font-size:14px;margin-top:10px" id="rcPaid">Paid from wallet · balance PKR 1,110</div>
+  </div>
+  <div class="muted" style="font-size:15px;margin-top:18px">Top up with</div>
+  <div class="wrap" style="margin-top:8px">
+    <div class="pill tap" style="font-size:15px" onclick="topUp('JazzCash')">JazzCash</div><div class="pill tap" style="font-size:15px" onclick="topUp('Easypaisa')">Easypaisa</div><div class="pill tap" style="font-size:15px" onclick="topUp('RAAST')">RAAST</div></div>
+  <div class="pill" style="margin-top:14px;white-space:normal"><span data-i="leaf" data-c="#7BE0A4" data-s="19"></span> <span id="rcCo2">~60 g CO₂ saved vs a motorbike</span></div>
+  <div class="spacer"></div>
+  <button class="btn tap" onclick="openRate()">Rate your ride</button>
+</section>
+
+<!-- ============================================================ activity -->
+<section class="screen flow tabbed" id="activity" style="padding-top:22px">
+  <div class="h" style="font-size:28px;flex:none">Activity</div>
+  <div class="card" style="margin-top:14px;flex:none">
+    <div class="between">
+      <div><div class="muted" style="font-size:14px">Wallet balance</div><div class="h mint" style="font-size:34px;line-height:1.15" id="aBal">PKR 0</div></div>
+      <button class="btn tap" style="width:auto;height:44px;padding:0 16px;font-size:16px;border-radius:14px" onclick="openTopUp()"><span data-i="plus" data-c="#0B2A1C" data-s="18"></span> Top up</button>
+    </div>
+    <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:1.2px;margin-top:14px">THIS MONTH</div>
+    <div class="stats" id="aStats" style="margin-top:8px"></div>
+  </div>
+  <div class="seg" style="margin-top:16px" id="seg" data-on="rides"><i class="thumb"></i><div data-seg="rides" class="on">Rides</div><div data-seg="tx">Payments</div></div>
+  <div id="actList" style="flex:none"></div>
+</section>
+
+<!-- ============================================================ account -->
+<section class="screen flow tabbed" id="account" style="padding-top:22px">
+  <div class="between" style="flex:none"><div class="h" style="font-size:28px">Account</div>
+    <div class="hdr"><div class="topbtn tap" style="width:42px;height:42px" id="themeBtn" onclick="quickTheme(event)"></div>
+    <div class="topbtn tap" style="width:42px;height:42px" onclick="editProfile()"><span data-i="pencil" data-c="#F4FAF6" data-s="19"></span></div></div></div>
+  <div id="accBody" style="flex:none"></div>
+</section>
+
+<nav id="tabs" class="hide">
+  <i id="tabInd"></i>
+  <div class="tab tap on" data-t="home"><span data-i="scooter-electric" data-s="23"></span>Ride</div>
+  <div class="tab tap" data-t="activity"><span data-i="receipt" data-s="23"></span>Activity</div>
+  <div class="tab tap" data-t="account"><span data-i="user-circle" data-s="23"></span>Account</div>
+</nav>
+
+<!-- ============================================================ sheets & overlays -->
+<div class="scrim" id="scrim" onclick="closeSheets()"></div>
+<div class="sheet" id="searchSheet">
+  <div class="grab"></div>
+  <div class="h" style="font-size:22px">Docks near you</div>
+  <div class="muted" style="font-size:14px;margin:3px 0 14px">Pick a dock to unlock a scooter there. No destination needed: you pay for the distance you ride.</div>
+  <div id="dockList"></div>
+</div>
+<div class="sheet" id="rateSheet" style="text-align:center">
+  <div class="grab"></div>
+  <div class="h" style="font-size:24px">How was your ride?</div>
+  <div class="muted" style="font-size:15px;margin-top:4px">Your rating helps us keep scooters in shape</div>
+  <div class="stars" id="stars"></div>
+  <div class="wrap" style="justify-content:center;margin:12px 0 22px" id="tags"></div>
+  <button class="btn tap" onclick="submitRate()">Submit</button>
+</div>
+<div class="sheet" id="genSheet"><div class="grab"></div><div id="genBody"></div></div>
+
+<div class="overlay" id="unlockOv">
+  <div class="bigicon"><span data-i="lock-open" data-c="#0B2A1C" data-s="50"></span></div>
+  <div class="h" style="font-size:30px;margin-top:22px" id="unlockTitle">Scooter 17 unlocked</div>
+  <div class="muted" style="font-size:16px;margin-top:8px;line-height:1.5" id="unlockSub"></div>
+</div>
+<div class="overlay" id="busyOv">
+  <div class="spinner"></div>
+  <div class="h" style="font-size:22px;margin-top:22px" id="busyTxt">Unlocking…</div>
+</div>
+
+<div id="toast"><span id="toastIcon"></span><span id="toastTxt"></span></div>
+</div>
+
+<script>
+const ICONS = {"alert-triangle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 9v4\" /> <path d=\"M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z\" /> <path d=\"M12 16h.01\" /> </svg>", "ban": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M5.7 5.7l12.6 12.6\" /> </svg>", "battery-1": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2\" /> <path d=\"M7 10l0 4\" /> </svg>", "battery-4": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2\" /> <path d=\"M7 10l0 4\" /> <path d=\"M10 10l0 4\" /> <path d=\"M13 10l0 4\" /> <path d=\"M16 10l0 4\" /> </svg>", "battery-charging-2": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 9a2 2 0 0 1 2 -2h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-4.5\" /> <path d=\"M3 15h6v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2v-2z\" /> <path d=\"M6 22v-3\" /> <path d=\"M4 15v-2.5\" /> <path d=\"M8 15v-2.5\" /> </svg>", "bolt": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11\" /> </svg>", "brand-whatsapp": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9\" /> <path d=\"M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1\" /> </svg>", "building-community": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M8 9l5 5v7h-5v-4m0 4h-5v-7l5 -5m1 1v-6a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v17h-8\" /> <path d=\"M13 7l0 .01\" /> <path d=\"M17 7l0 .01\" /> <path d=\"M17 11l0 .01\" /> <path d=\"M17 15l0 .01\" /> </svg>", "calendar-event": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 5m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z\" /> <path d=\"M16 3l0 4\" /> <path d=\"M8 3l0 4\" /> <path d=\"M4 11l16 0\" /> <path d=\"M8 15h2v2h-2z\" /> </svg>", "cash": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z\" /> <path d=\"M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2\" /> </svg>", "chart-line": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 19l16 0\" /> <path d=\"M4 15l4 -6l4 2l4 -5l4 4\" /> </svg>", "clock-hour-4": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M12 12l3 2\" /> <path d=\"M12 7v5\" /> </svg>", "clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\" /> <path d=\"M12 7v5l3 3\" /> </svg>", "cloud-rain": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7\" /> <path d=\"M11 13v2m0 3v2m4 -5v2m0 3v2\" /> </svg>", "coin": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1\" /> <path d=\"M12 7v10\" /> </svg>", "eye-check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M11.102 17.957c-3.204 -.307 -5.904 -2.294 -8.102 -5.957c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6a19.5 19.5 0 0 1 -.663 1.032\" /> <path d=\"M15 19l2 2l4 -4\" /> </svg>", "flag": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z\" /> <path d=\"M5 21v-7\" /> </svg>", "gauge": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M13.41 10.59l2.59 -2.59\" /> <path d=\"M7 12a5 5 0 0 1 5 -5\" /> </svg>", "hand-click": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5\" /> <path d=\"M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5\" /> <path d=\"M14 10.5a1.5 1.5 0 0 1 3 0v1.5\" /> <path d=\"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\" /> <path d=\"M5 3l-1 -1\" /> <path d=\"M4 7h-1\" /> <path d=\"M14 3l1 -1\" /> <path d=\"M15 6h1\" /> </svg>", "home-off": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M5 12h-2l4.497 -4.497m2 -2l2.504 -2.504l9 9h-2\" /> <path d=\"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2m0 -4v-3\" /> <path d=\"M9 21v-6a2 2 0 0 1 2 -2h2m2 2v6\" /> <path d=\"M3 3l18 18\" /> </svg>", "leaf": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M5 21c.5 -4.5 2.5 -8 7 -10\" /> <path d=\"M9 18c6.218 0 10.5 -3.288 11 -12v-2h-4.014c-9 0 -11.986 4 -12 9c0 1 0 3 2 5h3z\" /> </svg>", "lifebuoy": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" /> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M15 15l3.35 3.35\" /> <path d=\"M9 15l-3.35 3.35\" /> <path d=\"M5.65 5.65l3.35 3.35\" /> <path d=\"M18.35 5.65l-3.35 3.35\" /> </svg>", "lock-open": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M5 11m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z\" /> <path d=\"M12 16m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M8 11v-5a4 4 0 0 1 8 0\" /> </svg>", "map-2": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5\" /> <path d=\"M9 4v13\" /> <path d=\"M15 7v5.5\" /> <path d=\"M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879z\" /> <path d=\"M19 18v.01\" /> </svg>", "map-pin-off": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M9.442 9.432a3 3 0 0 0 4.113 4.134m1.445 -2.566a3 3 0 0 0 -3 -3\" /> <path d=\"M17.152 17.162l-3.738 3.738a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 0 1 -.476 -10.794m2.18 -1.82a8.003 8.003 0 0 1 10.91 10.912\" /> <path d=\"M3 3l18 18\" /> </svg>", "map-pin": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" /> <path d=\"M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z\" /> </svg>", "moon-stars": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z\" /> <path d=\"M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2\" /> <path d=\"M19 11h2m-1 -1v2\" /> </svg>", "package": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5\" /> <path d=\"M12 12l8 -4.5\" /> <path d=\"M12 12l0 9\" /> <path d=\"M12 12l-8 -4.5\" /> <path d=\"M16 5.25l-8 4.5\" /> </svg>", "parking": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z\" /> <path d=\"M10 16v-8h2.667c.736 0 1.333 .895 1.333 2s-.597 2 -1.333 2h-2.667\" /> </svg>", "percentage": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M17 17m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M7 7m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M6 18l12 -12\" /> </svg>", "plug-connected": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5z\" /> <path d=\"M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5z\" /> <path d=\"M3 21l2.5 -2.5\" /> <path d=\"M18.5 5.5l2.5 -2.5\" /> <path d=\"M10 11l-2 2\" /> <path d=\"M13 14l-2 2\" /> </svg>", "qrcode": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M7 17l0 .01\" /> <path d=\"M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M7 7l0 .01\" /> <path d=\"M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M17 7l0 .01\" /> <path d=\"M14 14l3 0\" /> <path d=\"M20 14l0 .01\" /> <path d=\"M14 14l0 3\" /> <path d=\"M14 20l3 0\" /> <path d=\"M17 17l3 0\" /> <path d=\"M20 17l0 3\" /> </svg>", "receipt": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2\" /> </svg>", "rocket": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3\" /> <path d=\"M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3\" /> <path d=\"M15 9m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> </svg>", "route-2": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4z\" /> <path d=\"M14 5a2 2 0 0 0 -2 2v10a2 2 0 0 1 -2 2\" /> </svg>", "route": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4z\" /> <path d=\"M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5\" /> </svg>", "school": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M22 9l-10 -4l-10 4l10 4l10 -4v6\" /> <path d=\"M6 10.6v5.4a6 3 0 0 0 12 0v-5.4\" /> </svg>", "scooter-electric": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M18 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M6 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M8 17h6.5l2.9 -3\" /> <path d=\"M18 17l-2.6 -13\" /> <path d=\"M13 4h4.5\" /> </svg>", "shield-check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06\" /> <path d=\"M15 19l2 2l4 -4\" /> </svg>", "solar-panel-2": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M8 2a4 4 0 1 0 8 0\" /> <path d=\"M4 3h1\" /> <path d=\"M19 3h1\" /> <path d=\"M12 9v1\" /> <path d=\"M17.2 7.2l.707 .707\" /> <path d=\"M6.8 7.2l-.7 .7\" /> <path d=\"M4.28 21h15.44a1 1 0 0 0 .97 -1.243l-1.5 -6a1 1 0 0 0 -.97 -.757h-12.44a1 1 0 0 0 -.97 .757l-1.5 6a1 1 0 0 0 .97 1.243z\" /> <path d=\"M4 17h16\" /> <path d=\"M10 13l-1 8\" /> <path d=\"M14 13l1 8\" /> </svg>", "sos": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 8a2 2 0 0 1 2 2v4a2 2 0 1 1 -4 0v-4a2 2 0 0 1 2 -2\" /> <path d=\"M17 15c.345 .6 1.258 1 2 1a2 2 0 1 0 0 -4a2 2 0 1 1 0 -4c.746 0 1.656 .394 2 1\" /> <path d=\"M3 15c.345 .6 1.258 1 2 1a2 2 0 1 0 0 -4a2 2 0 1 1 0 -4c.746 0 1.656 .394 2 1\" /> </svg>", "speakerphone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M18 8a3 3 0 0 1 0 6\" /> <path d=\"M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5\" /> <path d=\"M12 8h0l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8\" /> </svg>", "sun": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" /> <path d=\"M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7\" /> </svg>", "tag": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z\" /> </svg>", "target-arrow": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M12 7a5 5 0 1 0 5 5\" /> <path d=\"M13 3.055a9 9 0 1 0 7.941 7.945\" /> <path d=\"M15 6v3h3l3 -3h-3v-3z\" /> <path d=\"M15 9l-3 3\" /> </svg>", "temperature-sun": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M4 13.5a4 4 0 1 0 4 0v-8.5a2 2 0 1 0 -4 0v8.5\" /> <path d=\"M4 9h4\" /> <path d=\"M13 16a4 4 0 1 0 0 -8a4.07 4.07 0 0 0 -1 .124\" /> <path d=\"M13 3v1\" /> <path d=\"M21 12h1\" /> <path d=\"M13 20v1\" /> <path d=\"M19.4 5.6l-.7 .7\" /> <path d=\"M18.7 17.7l.7 .7\" /> </svg>", "trending-up": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M3 17l6 -6l4 4l8 -8\" /> <path d=\"M14 7l7 0l0 7\" /> </svg>", "users-group": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1\" /> <path d=\"M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M17 10h2a2 2 0 0 1 2 2v1\" /> <path d=\"M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /> <path d=\"M3 13v-1a2 2 0 0 1 2 -2h2\" /> </svg>", "users": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" /> <path d=\"M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2\" /> <path d=\"M16 3.13a4 4 0 0 1 0 7.75\" /> <path d=\"M21 21v-2a4 4 0 0 0 -3 -3.85\" /> </svg>", "walk": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M13 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M7 21l3 -4\" /> <path d=\"M16 21l-2 -4l-3 -3l1 -6\" /> <path d=\"M6 12l2 -3l4 -1l3 3l3 1\" /> </svg>", "wallet": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/> <path d=\"M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12\" /> <path d=\"M20 12v4h-4a2 2 0 0 1 0 -4h4\" /> </svg>", "x": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M18 6l-12 12\"/><path d=\"M6 6l12 12\"/></svg>", "arrow-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 12l14 0\"/><path d=\"M5 12l6 6\"/><path d=\"M5 12l6 -6\"/></svg>", "info-circle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M12 9h.01\"/><path d=\"M11 12h1v4h1\"/></svg>", "refresh": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4\"/><path d=\"M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4\"/></svg>", "plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 5l0 14\"/><path d=\"M5 12l14 0\"/></svg>", "minus": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 12l14 0\"/></svg>", "current-location": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0\"/><path d=\"M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0\"/><path d=\"M12 2l0 2\"/><path d=\"M12 20l0 2\"/><path d=\"M20 12l2 0\"/><path d=\"M2 12l2 0\"/></svg>", "user-circle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0\"/><path d=\"M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855\"/></svg>", "chevron-right": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M9 6l6 6l-6 6\"/></svg>", "bell": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6\"/><path d=\"M9 17v1a3 3 0 0 0 6 0v-1\"/></svg>", "mail": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z\"/><path d=\"M3 7l9 6l9 -6\"/></svg>", "help-circle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M12 16v.01\"/><path d=\"M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483\"/></svg>", "file-text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M14 3v4a1 1 0 0 0 1 1h4\"/><path d=\"M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z\"/><path d=\"M9 9l1 0\"/><path d=\"M9 13l6 0\"/><path d=\"M9 17l6 0\"/></svg>", "logout": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2\"/><path d=\"M9 12h12l-3 -3\"/><path d=\"M18 15l3 -3\"/></svg>", "credit-card": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z\"/><path d=\"M3 10l18 0\"/><path d=\"M7 15l.01 0\"/><path d=\"M11 15l2 0\"/></svg>", "phone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2\"/></svg>", "pencil": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4\"/><path d=\"M13.5 6.5l4 4\"/></svg>", "world": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M3.6 9h16.8\"/><path d=\"M3.6 15h16.8\"/><path d=\"M11.5 3a17 17 0 0 0 0 18\"/><path d=\"M12.5 3a17 17 0 0 1 0 18\"/></svg>", "check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 12l5 5l10 -10\"/></svg>", "device-mobile-vibration": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 4a1 1 0 0 1 1 -1h8a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1z\"/><path d=\"M8 4l2 0\"/><path d=\"M9 17l0 .01\"/><path d=\"M21 6l-2 3l2 3l-2 3l2 3\"/></svg>", "aspect-ratio": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z\"/><path d=\"M7 12v-3h3\"/><path d=\"M17 12v3h-3\"/></svg>", "device-mobile": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14z\"/><path d=\"M11 4h2\"/><path d=\"M12 17v.01\"/></svg>", "text-size": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 7v-2h13v2\"/><path d=\"M10 5v14\"/><path d=\"M12 19h-4\"/><path d=\"M15 13v-1h6v1\"/><path d=\"M18 12v7\"/><path d=\"M17 19h2\"/></svg>", "zoom-in": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0\"/><path d=\"M7 10l6 0\"/><path d=\"M10 7l0 6\"/><path d=\"M21 21l-6 -6\"/></svg>", "palette": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25\"/><path d=\"M8.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\"/><path d=\"M12.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\"/><path d=\"M16.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\"/></svg>", "moon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z\"/></svg>", "helmet": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M12 4a9 9 0 0 1 5.656 16h-11.312a9 9 0 0 1 5.656 -16z\"/><path d=\"M20 9h-8.8a1 1 0 0 0 -.968 1.246c.507 2 1.596 3.418 3.268 4.254c2 1 4.333 .667 7 -1\"/></svg>", "search": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0\"/><path d=\"M21 21l-6 -6\"/></svg>", "star-fill": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path fill=\"currentColor\" d=\"M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z\"/></svg>"};
+const MAPDATA = {"frame": [22, 24, 1352, 880], "docks": [[398, 472], [445, 640], [592, 562], [800, 545], [705, 268], [958, 425], [628, 762], [192, 745]], "road": [[0, 199, 244, 465, 420, 640, 422, 390], [199, 0, 190, 419, 517, 634, 251, 312], [244, 190, 0, 238, 359, 445, 231, 501], [465, 419, 238, 0, 334, 226, 315, 729], [420, 517, 359, 334, 0, 339, 570, 798], [640, 634, 445, 226, 339, 0, 537, 946], [422, 251, 231, 315, 570, 537, 0, 497], [390, 312, 501, 729, 798, 946, 497, 0]], "routes": {"1-2": [[398, 472], [387, 498], [320, 470], [360, 560], [417, 657], [445, 640]], "1-3": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [600, 560], [592, 562]], "1-4": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [858, 460], [870, 534], [800, 545]], "1-5": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [622, 460], [600, 352], [716, 334], [705, 268]], "1-6": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [958, 425]], "1-7": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [600, 560], [640, 680], [613, 756], [628, 762]], "1-8": [[398, 472], [387, 498], [320, 470], [165, 452], [165, 600], [169, 746], [192, 745]], "1-tuck": [[398, 472], [387, 498], [450, 525], [560, 505], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [960, 380], [1000, 363], [1000, 420], [1006, 505]], "2-1": [[445, 640], [417, 657], [360, 560], [320, 470], [387, 498], [398, 472]], "2-3": [[445, 640], [417, 657], [420, 662], [480, 742], [560, 792], [585, 789], [602, 787], [613, 756], [640, 680], [600, 560], [592, 562]], "2-4": [[445, 640], [417, 657], [420, 662], [480, 742], [560, 792], [585, 789], [602, 787], [631, 783], [720, 772], [895, 746], [880, 600], [870, 534], [800, 545]], "2-5": [[445, 640], [417, 657], [360, 560], [320, 470], [386, 498], [450, 525], [560, 505], [616, 489], [622, 460], [600, 352], [716, 334], [705, 268]], "2-6": [[445, 640], [417, 657], [360, 560], [320, 470], [386, 498], [450, 525], [560, 505], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [958, 425]], "2-7": [[445, 640], [417, 657], [420, 662], [480, 742], [560, 792], [585, 789], [602, 787], [613, 756], [628, 762]], "2-8": [[445, 640], [417, 657], [360, 560], [280, 622], [165, 600], [169, 746], [192, 745]], "2-tuck": [[445, 640], [417, 657], [420, 662], [480, 742], [560, 792], [585, 789], [602, 787], [631, 783], [720, 772], [895, 746], [1034, 721], [1030, 700], [1010, 560], [1006, 505]], "3-1": [[592, 562], [600, 560], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "3-2": [[592, 562], [600, 560], [640, 680], [613, 756], [602, 787], [585, 789], [560, 792], [480, 742], [420, 662], [417, 657], [445, 640]], "3-4": [[592, 562], [600, 560], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [858, 460], [870, 534], [800, 545]], "3-5": [[592, 562], [600, 560], [616, 489], [622, 460], [600, 352], [716, 334], [705, 268]], "3-6": [[592, 562], [600, 560], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [958, 425]], "3-7": [[592, 562], [600, 560], [640, 680], [613, 756], [628, 762]], "3-8": [[592, 562], [600, 560], [640, 680], [613, 756], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "3-tuck": [[592, 562], [600, 560], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [960, 380], [1000, 363], [1000, 420], [1006, 505]], "4-1": [[800, 545], [870, 534], [858, 460], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "4-2": [[800, 545], [870, 534], [880, 600], [895, 746], [720, 772], [631, 783], [602, 787], [585, 789], [560, 792], [480, 742], [420, 662], [417, 657], [445, 640]], "4-3": [[800, 545], [870, 534], [858, 460], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [600, 560], [592, 562]], "4-5": [[800, 545], [870, 534], [858, 460], [839, 414], [800, 320], [716, 334], [705, 268]], "4-6": [[800, 545], [870, 534], [858, 460], [839, 414], [946, 384], [958, 425]], "4-7": [[800, 545], [870, 534], [880, 600], [900, 745], [720, 772], [631, 783], [628, 762]], "4-8": [[800, 545], [870, 534], [880, 600], [900, 745], [720, 772], [631, 783], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "4-tuck": [[800, 545], [870, 534], [858, 460], [839, 414], [946, 384], [960, 380], [1000, 363], [1000, 420], [1006, 505]], "5-1": [[705, 268], [716, 334], [600, 352], [622, 460], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "5-2": [[705, 268], [716, 334], [600, 352], [622, 460], [616, 489], [560, 505], [450, 525], [386, 498], [320, 470], [360, 560], [417, 657], [445, 640]], "5-3": [[705, 268], [716, 334], [600, 352], [622, 460], [616, 489], [600, 560], [592, 562]], "5-4": [[705, 268], [716, 334], [800, 320], [839, 414], [858, 460], [870, 534], [800, 545]], "5-6": [[705, 268], [716, 334], [800, 320], [839, 414], [946, 384], [958, 425]], "5-7": [[705, 268], [716, 334], [600, 352], [622, 460], [616, 489], [600, 560], [640, 680], [613, 756], [628, 762]], "5-8": [[705, 268], [716, 334], [600, 352], [622, 460], [616, 489], [600, 560], [640, 680], [613, 756], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "5-tuck": [[705, 268], [716, 334], [800, 320], [839, 414], [946, 384], [960, 380], [1000, 363], [1000, 420], [1006, 505]], "6-1": [[958, 425], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "6-2": [[958, 425], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [560, 505], [450, 525], [386, 498], [320, 470], [360, 560], [417, 657], [445, 640]], "6-3": [[958, 425], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [600, 560], [592, 562]], "6-4": [[958, 425], [946, 384], [839, 414], [858, 460], [870, 534], [800, 545]], "6-5": [[958, 425], [946, 384], [839, 414], [800, 320], [716, 334], [705, 268]], "6-7": [[958, 425], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [600, 560], [640, 680], [613, 756], [628, 762]], "6-8": [[958, 425], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [600, 560], [640, 680], [613, 756], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "6-tuck": [[958, 425], [1000, 422], [1006, 505]], "7-1": [[628, 762], [613, 756], [640, 680], [600, 560], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "7-2": [[628, 762], [613, 756], [602, 787], [585, 789], [560, 792], [480, 742], [420, 662], [417, 657], [445, 640]], "7-3": [[628, 762], [613, 756], [640, 680], [600, 560], [592, 562]], "7-4": [[628, 762], [631, 783], [720, 772], [900, 745], [880, 600], [870, 534], [800, 545]], "7-5": [[628, 762], [613, 756], [640, 680], [600, 560], [616, 489], [622, 460], [600, 352], [716, 334], [705, 268]], "7-6": [[628, 762], [613, 756], [640, 680], [600, 560], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [958, 425]], "7-8": [[628, 762], [613, 756], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "7-tuck": [[628, 762], [631, 783], [720, 772], [895, 746], [1034, 721], [1030, 700], [1010, 560], [1006, 505]], "8-1": [[192, 745], [169, 746], [165, 600], [165, 452], [320, 470], [387, 498], [398, 472]], "8-2": [[192, 745], [169, 746], [165, 600], [280, 622], [360, 560], [417, 657], [445, 640]], "8-3": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [613, 756], [640, 680], [600, 560], [592, 562]], "8-4": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [631, 783], [720, 772], [900, 745], [880, 600], [870, 534], [800, 545]], "8-5": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [613, 756], [640, 680], [600, 560], [616, 489], [622, 460], [600, 352], [716, 334], [705, 268]], "8-6": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [613, 756], [640, 680], [600, 560], [616, 489], [680, 470], [820, 420], [828, 418], [839, 414], [946, 384], [958, 425]], "8-7": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [613, 756], [628, 762]], "8-tuck": [[192, 745], [192, 762], [300, 760], [560, 792], [585, 789], [602, 787], [631, 783], [720, 772], [895, 746], [1034, 721], [1030, 700], [1010, 560], [1006, 505]], "tuck-1": [[1006, 505], [1000, 420], [1000, 363], [960, 380], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [560, 505], [450, 525], [387, 498], [398, 472]], "tuck-2": [[1006, 505], [1010, 560], [1030, 700], [1034, 721], [895, 746], [720, 772], [631, 783], [602, 787], [585, 789], [560, 792], [480, 742], [420, 662], [417, 657], [445, 640]], "tuck-3": [[1006, 505], [1000, 420], [1000, 363], [960, 380], [946, 384], [839, 414], [828, 418], [820, 420], [680, 470], [616, 489], [600, 560], [592, 562]], "tuck-4": [[1006, 505], [1000, 420], [1000, 363], [960, 380], [946, 384], [839, 414], [858, 460], [870, 534], [800, 545]], "tuck-5": [[1006, 505], [1000, 420], [1000, 363], [960, 380], [946, 384], [839, 414], [800, 320], [716, 334], [705, 268]], "tuck-6": [[1006, 505], [1000, 422], [958, 425]], "tuck-7": [[1006, 505], [1010, 560], [1030, 700], [1034, 721], [895, 746], [720, 772], [631, 783], [628, 762]], "tuck-8": [[1006, 505], [1010, 560], [1030, 700], [1034, 721], [895, 746], [720, 772], [631, 783], [602, 787], [585, 789], [560, 792], [300, 760], [192, 762], [192, 745]], "tuckPt": [1006, 505]}, "mPerPx": 0.8762334005050432, "nogo": [[222, 372, 125], [82, 598, 150], [860, 222, 105]], "residential": [[930, 0], [1374, 0], [1374, 285], [1190, 300], [1040, 262], [930, 175]], "restricted": [[380, 168, 88, 78], [590, 128, 128, 82]], "slow": [[1027, 640, 90]], "user": [222, 372], "walkM": 1.0076684105807996};
+const CAMPUS = "<defs><pattern id='hatchR' width='14' height='14' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><rect width='14' height='14' fill='#E05A4F' fill-opacity='.13'/><line x1='0' y1='0' x2='0' y2='14' stroke='#E05A4F' stroke-width='4' stroke-opacity='.45'/></pattern><pattern id='hatchP' width='14' height='14' patternUnits='userSpaceOnUse' patternTransform='rotate(-45)'><rect width='14' height='14' fill='#A88BEB' fill-opacity='.13'/><line x1='0' y1='0' x2='0' y2='14' stroke='#A88BEB' stroke-width='4' stroke-opacity='.45'/></pattern><clipPath id='frame'><rect x='22' y='24' width='1352' height='880' rx='40'/></clipPath></defs><g clip-path='url(#frame)'><rect x='22' y='24' width='1352' height='880' fill='#0E3121'/><circle cx='460' cy='157' r='36' fill='#12422C' opacity='0.53'/><circle cx='747' cy='346' r='20' fill='#12422C' opacity='0.73'/><circle cx='73' cy='406' r='20' fill='#12422C' opacity='0.54'/><circle cx='596' cy='752' r='21' fill='#12422C' opacity='0.60'/><circle cx='870' cy='858' r='34' fill='#12422C' opacity='0.68'/><circle cx='1342' cy='65' r='42' fill='#12422C' opacity='0.63'/><circle cx='217' cy='128' r='27' fill='#12422C' opacity='0.87'/><circle cx='266' cy='536' r='36' fill='#12422C' opacity='0.67'/><circle cx='763' cy='79' r='20' fill='#12422C' opacity='0.59'/><circle cx='942' cy='400' r='27' fill='#12422C' opacity='0.76'/><circle cx='635' cy='288' r='40' fill='#12422C' opacity='0.81'/><circle cx='352' cy='529' r='33' fill='#12422C' opacity='0.89'/><circle cx='1008' cy='277' r='45' fill='#12422C' opacity='0.55'/><circle cx='587' cy='690' r='22' fill='#12422C' opacity='0.72'/><circle cx='75' cy='612' r='39' fill='#12422C' opacity='0.76'/><circle cx='1206' cy='300' r='37' fill='#12422C' opacity='0.77'/><circle cx='806' cy='425' r='42' fill='#12422C' opacity='0.93'/><circle cx='663' cy='608' r='20' fill='#12422C' opacity='0.82'/><circle cx='897' cy='898' r='41' fill='#12422C' opacity='0.63'/><circle cx='544' cy='612' r='19' fill='#12422C' opacity='0.71'/><circle cx='249' cy='127' r='20' fill='#12422C' opacity='0.85'/><circle cx='197' cy='242' r='29' fill='#12422C' opacity='0.89'/><circle cx='131' cy='419' r='33' fill='#12422C' opacity='0.90'/><circle cx='1130' cy='784' r='26' fill='#12422C' opacity='0.69'/><circle cx='507' cy='802' r='45' fill='#12422C' opacity='0.57'/><circle cx='260' cy='228' r='25' fill='#12422C' opacity='0.72'/><circle cx='818' cy='255' r='18' fill='#12422C' opacity='0.69'/><circle cx='521' cy='522' r='45' fill='#12422C' opacity='0.81'/><circle cx='719' cy='567' r='37' fill='#12422C' opacity='0.52'/><circle cx='1238' cy='710' r='42' fill='#12422C' opacity='0.86'/><circle cx='552' cy='375' r='21' fill='#12422C' opacity='0.79'/><circle cx='106' cy='83' r='24' fill='#12422C' opacity='0.57'/><circle cx='482' cy='70' r='18' fill='#12422C' opacity='0.57'/><circle cx='159' cy='344' r='19' fill='#12422C' opacity='0.89'/><circle cx='852' cy='155' r='25' fill='#12422C' opacity='0.66'/><circle cx='514' cy='132' r='42' fill='#12422C' opacity='0.95'/><circle cx='652' cy='450' r='20' fill='#12422C' opacity='0.55'/><circle cx='485' cy='257' r='41' fill='#12422C' opacity='0.57'/><circle cx='53' cy='861' r='33' fill='#12422C' opacity='0.57'/><circle cx='756' cy='48' r='33' fill='#12422C' opacity='0.94'/><circle cx='1189' cy='637' r='25' fill='#12422C' opacity='0.67'/><circle cx='248' cy='703' r='33' fill='#12422C' opacity='0.85'/><circle cx='468' cy='220' r='41' fill='#12422C' opacity='0.94'/><circle cx='1175' cy='733' r='41' fill='#12422C' opacity='0.83'/><circle cx='329' cy='480' r='28' fill='#12422C' opacity='0.51'/><circle cx='60' cy='270' r='25' fill='#12422C' opacity='0.81'/><circle cx='1315' cy='418' r='44' fill='#12422C' opacity='0.94'/><circle cx='1313' cy='345' r='24' fill='#12422C' opacity='0.60'/><circle cx='288' cy='204' r='35' fill='#12422C' opacity='0.91'/><circle cx='1158' cy='446' r='36' fill='#12422C' opacity='0.86'/><circle cx='137' cy='605' r='43' fill='#12422C' opacity='0.85'/><circle cx='1036' cy='445' r='23' fill='#12422C' opacity='0.86'/><circle cx='472' cy='729' r='45' fill='#12422C' opacity='0.68'/><circle cx='565' cy='857' r='38' fill='#12422C' opacity='0.58'/><circle cx='194' cy='157' r='43' fill='#12422C' opacity='0.86'/><circle cx='220' cy='751' r='45' fill='#12422C' opacity='0.80'/><circle cx='496' cy='507' r='22' fill='#12422C' opacity='0.51'/><circle cx='1335' cy='596' r='33' fill='#12422C' opacity='0.92'/><circle cx='609' cy='791' r='41' fill='#12422C' opacity='0.59'/><circle cx='362' cy='282' r='25' fill='#12422C' opacity='0.76'/><circle cx='373' cy='393' r='22' fill='#12422C' opacity='0.91'/><circle cx='500' cy='427' r='34' fill='#12422C' opacity='0.91'/><circle cx='591' cy='832' r='32' fill='#12422C' opacity='0.74'/><circle cx='730' cy='40' r='30' fill='#12422C' opacity='0.58'/><circle cx='27' cy='727' r='23' fill='#12422C' opacity='0.71'/><circle cx='1002' cy='514' r='27' fill='#12422C' opacity='0.73'/><circle cx='773' cy='714' r='21' fill='#12422C' opacity='0.75'/><circle cx='358' cy='268' r='40' fill='#12422C' opacity='0.73'/><circle cx='781' cy='693' r='44' fill='#12422C' opacity='0.70'/><circle cx='850' cy='469' r='32' fill='#12422C' opacity='0.81'/><circle cx='634' cy='493' r='31' fill='#12422C' opacity='0.92'/><circle cx='967' cy='795' r='44' fill='#12422C' opacity='0.62'/><circle cx='778' cy='854' r='42' fill='#12422C' opacity='0.56'/><circle cx='186' cy='413' r='20' fill='#12422C' opacity='0.61'/><circle cx='121' cy='613' r='40' fill='#12422C' opacity='0.90'/><circle cx='231' cy='654' r='36' fill='#12422C' opacity='0.56'/><circle cx='1216' cy='875' r='24' fill='#12422C' opacity='0.93'/><circle cx='560' cy='453' r='46' fill='#12422C' opacity='0.87'/><circle cx='240' cy='404' r='32' fill='#12422C' opacity='0.65'/><circle cx='287' cy='304' r='38' fill='#12422C' opacity='0.51'/><circle cx='771' cy='412' r='19' fill='#12422C' opacity='0.65'/><circle cx='866' cy='475' r='20' fill='#12422C' opacity='0.94'/><circle cx='1088' cy='879' r='21' fill='#12422C' opacity='0.62'/><circle cx='76' cy='710' r='26' fill='#12422C' opacity='0.56'/><circle cx='593' cy='826' r='41' fill='#12422C' opacity='0.62'/><circle cx='224' cy='833' r='34' fill='#12422C' opacity='0.82'/><circle cx='143' cy='75' r='37' fill='#12422C' opacity='0.69'/><circle cx='120' cy='850' r='36' fill='#12422C' opacity='0.86'/><circle cx='135' cy='777' r='20' fill='#12422C' opacity='0.89'/><circle cx='636' cy='322' r='33' fill='#12422C' opacity='0.92'/><circle cx='384' cy='138' r='33' fill='#12422C' opacity='0.61'/><circle cx='170' cy='166' r='19' fill='#12422C' opacity='0.59'/><circle cx='444' cy='292' r='39' fill='#12422C' opacity='0.63'/><circle cx='698' cy='181' r='28' fill='#12422C' opacity='0.51'/><circle cx='361' cy='38' r='39' fill='#12422C' opacity='0.75'/><circle cx='278' cy='442' r='44' fill='#12422C' opacity='0.55'/><circle cx='1129' cy='404' r='32' fill='#12422C' opacity='0.88'/><circle cx='553' cy='470' r='37' fill='#12422C' opacity='0.94'/><circle cx='485' cy='756' r='38' fill='#12422C' opacity='0.79'/><circle cx='569' cy='330' r='20' fill='#12422C' opacity='0.56'/><circle cx='118' cy='676' r='25' fill='#12422C' opacity='0.57'/><circle cx='136' cy='764' r='42' fill='#12422C' opacity='0.80'/><circle cx='403' cy='237' r='26' fill='#12422C' opacity='0.71'/><circle cx='235' cy='416' r='25' fill='#12422C' opacity='0.93'/><circle cx='1337' cy='505' r='25' fill='#12422C' opacity='0.93'/><circle cx='441' cy='338' r='18' fill='#12422C' opacity='0.67'/><circle cx='664' cy='466' r='24' fill='#12422C' opacity='0.73'/><circle cx='29' cy='256' r='21' fill='#12422C' opacity='0.68'/><circle cx='78' cy='44' r='27' fill='#12422C' opacity='0.60'/><circle cx='814' cy='490' r='39' fill='#12422C' opacity='0.80'/><circle cx='990' cy='798' r='29' fill='#12422C' opacity='0.65'/><circle cx='1353' cy='156' r='38' fill='#12422C' opacity='0.79'/><circle cx='81' cy='759' r='43' fill='#12422C' opacity='0.78'/><circle cx='1014' cy='739' r='22' fill='#12422C' opacity='0.74'/><circle cx='704' cy='759' r='41' fill='#12422C' opacity='0.87'/><circle cx='812' cy='810' r='37' fill='#12422C' opacity='0.81'/><circle cx='333' cy='51' r='22' fill='#12422C' opacity='0.66'/><circle cx='164' cy='760' r='34' fill='#12422C' opacity='0.78'/><circle cx='869' cy='623' r='32' fill='#12422C' opacity='0.50'/><circle cx='1100' cy='682' r='32' fill='#12422C' opacity='0.74'/><circle cx='913' cy='82' r='39' fill='#12422C' opacity='0.61'/><circle cx='123' cy='258' r='38' fill='#12422C' opacity='0.59'/><circle cx='1022' cy='883' r='32' fill='#12422C' opacity='0.67'/><circle cx='670' cy='626' r='39' fill='#12422C' opacity='0.78'/><circle cx='891' cy='92' r='22' fill='#12422C' opacity='0.61'/><circle cx='1027' cy='292' r='34' fill='#12422C' opacity='0.51'/><circle cx='104' cy='261' r='37' fill='#12422C' opacity='0.81'/><circle cx='936' cy='280' r='32' fill='#12422C' opacity='0.71'/><circle cx='652' cy='128' r='43' fill='#12422C' opacity='0.59'/><circle cx='1344' cy='848' r='18' fill='#12422C' opacity='0.71'/><circle cx='1131' cy='876' r='31' fill='#12422C' opacity='0.62'/><circle cx='306' cy='856' r='24' fill='#12422C' opacity='0.76'/><circle cx='214' cy='485' r='45' fill='#12422C' opacity='0.56'/><circle cx='1131' cy='472' r='43' fill='#12422C' opacity='0.82'/><circle cx='335' cy='814' r='32' fill='#12422C' opacity='0.51'/><circle cx='27' cy='457' r='31' fill='#12422C' opacity='0.64'/><circle cx='212' cy='327' r='27' fill='#12422C' opacity='0.88'/><circle cx='24' cy='685' r='41' fill='#12422C' opacity='0.55'/><circle cx='1274' cy='651' r='43' fill='#12422C' opacity='0.63'/><circle cx='525' cy='370' r='46' fill='#12422C' opacity='0.77'/><circle cx='510' cy='401' r='26' fill='#12422C' opacity='0.52'/><circle cx='160' cy='759' r='26' fill='#12422C' opacity='0.92'/><circle cx='359' cy='258' r='32' fill='#12422C' opacity='0.59'/><circle cx='527' cy='865' r='43' fill='#12422C' opacity='0.87'/><circle cx='875' cy='828' r='44' fill='#12422C' opacity='0.75'/><circle cx='995' cy='68' r='39' fill='#12422C' opacity='0.70'/><circle cx='1040' cy='591' r='26' fill='#12422C' opacity='0.52'/><circle cx='1275' cy='136' r='31' fill='#12422C' opacity='0.65'/><circle cx='425' cy='674' r='45' fill='#12422C' opacity='0.62'/><circle cx='909' cy='289' r='34' fill='#12422C' opacity='0.68'/><circle cx='248' cy='166' r='24' fill='#12422C' opacity='0.91'/><circle cx='694' cy='218' r='43' fill='#12422C' opacity='0.95'/><circle cx='630' cy='147' r='23' fill='#12422C' opacity='0.54'/><circle cx='484' cy='104' r='25' fill='#12422C' opacity='0.62'/><circle cx='792' cy='805' r='39' fill='#12422C' opacity='0.69'/><circle cx='582' cy='485' r='29' fill='#12422C' opacity='0.65'/><circle cx='106' cy='268' r='45' fill='#12422C' opacity='0.56'/><circle cx='703' cy='578' r='42' fill='#12422C' opacity='0.60'/><circle cx='388' cy='243' r='29' fill='#12422C' opacity='0.70'/><circle cx='1312' cy='771' r='42' fill='#12422C' opacity='0.51'/><circle cx='66' cy='648' r='43' fill='#12422C' opacity='0.71'/><circle cx='816' cy='24' r='29' fill='#12422C' opacity='0.92'/><circle cx='1138' cy='777' r='45' fill='#12422C' opacity='0.61'/><circle cx='169' cy='160' r='33' fill='#12422C' opacity='0.81'/><circle cx='1295' cy='659' r='36' fill='#12422C' opacity='0.84'/><circle cx='640' cy='509' r='19' fill='#12422C' opacity='0.85'/><circle cx='336' cy='834' r='36' fill='#12422C' opacity='0.64'/><circle cx='195' cy='246' r='36' fill='#12422C' opacity='0.81'/><circle cx='174' cy='86' r='33' fill='#12422C' opacity='0.76'/><circle cx='547' cy='221' r='35' fill='#12422C' opacity='0.50'/><path d='M160,400 C160.8,433.3 163.0,525.8 165,600 C167.0,674.2 170.8,804.2 172,845' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,765 C62.5,764.2 209.2,755.5 300,760 C390.8,764.5 490.0,790.0 560,792 C630.0,794.0 663.3,779.8 720,772 C776.7,764.2 828.3,757.0 900,745 C971.7,733.0 1070.0,715.0 1150,700 C1230.0,685.0 1341.7,662.5 1380,655' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,470 C40.0,467.0 114.2,452.0 165,452 C215.8,452.0 272.5,457.8 320,470 C367.5,482.2 410.0,519.2 450,525 C490.0,530.8 521.7,514.2 560,505 C598.3,495.8 636.7,484.2 680,470 C723.3,455.8 773.3,435.0 820,420 C866.7,405.0 905.0,400.0 960,380 C1015.0,360.0 1080.0,325.8 1150,300 C1220.0,274.2 1341.7,237.5 1380,225' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M40,300 C75.0,291.7 178.3,245.0 250,250 C321.7,255.0 411.7,313.0 470,330 C528.3,347.0 545.0,353.7 600,352 C655.0,350.3 750.0,331.7 800,320 C850.0,308.3 866.7,293.7 900,282 C933.3,270.3 920.0,272.0 1000,250 C1080.0,228.0 1316.7,166.7 1380,150' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M250,250 C263.3,231.7 301.7,171.7 330,140 C358.3,108.3 396.7,80.8 420,60 C443.3,39.2 461.7,22.5 470,15' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M470,330 C478.3,313.7 498.3,253.7 520,232 C541.7,210.3 570.0,215.3 600,200 C630.0,184.7 673.3,170.8 700,140 C726.7,109.2 750.0,35.8 760,15' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M600,352 C603.7,370.0 622.0,425.3 622,460 C622.0,494.7 597.0,523.3 600,560 C603.0,596.7 640.0,641.3 640,680 C640.0,718.7 608.0,764.5 600,792 C592.0,819.5 593.3,836.2 592,845' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M800,320 C809.7,343.3 844.7,413.3 858,460 C871.3,506.7 873.0,552.5 880,600 C887.0,647.5 895.0,704.2 900,745 C905.0,785.8 908.3,828.3 910,845' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M1000,250 C1000.0,278.3 998.3,368.3 1000,420 C1001.7,471.7 1005.0,513.3 1010,560 C1015.0,606.7 1026.7,676.7 1030,700' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M940,120 C980.0,116.7 1128.3,89.2 1180,100 C1231.7,110.8 1216.7,172.5 1250,185 C1283.3,197.5 1358.3,176.7 1380,175' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M320,470 C326.7,485.0 343.3,528.0 360,560 C376.7,592.0 400.0,631.7 420,662 C440.0,692.3 456.7,720.3 480,742 C503.3,763.7 546.7,783.7 560,792' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,605 C40.0,604.2 120.8,597.2 165,600 C209.2,602.8 247.5,628.7 280,622 C312.5,615.3 346.7,570.3 360,560' fill='none' stroke='#0A2619' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/><path d='M160,400 C160.8,433.3 163.0,525.8 165,600 C167.0,674.2 170.8,804.2 172,845' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,765 C62.5,764.2 209.2,755.5 300,760 C390.8,764.5 490.0,790.0 560,792 C630.0,794.0 663.3,779.8 720,772 C776.7,764.2 828.3,757.0 900,745 C971.7,733.0 1070.0,715.0 1150,700 C1230.0,685.0 1341.7,662.5 1380,655' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,470 C40.0,467.0 114.2,452.0 165,452 C215.8,452.0 272.5,457.8 320,470 C367.5,482.2 410.0,519.2 450,525 C490.0,530.8 521.7,514.2 560,505 C598.3,495.8 636.7,484.2 680,470 C723.3,455.8 773.3,435.0 820,420 C866.7,405.0 905.0,400.0 960,380 C1015.0,360.0 1080.0,325.8 1150,300 C1220.0,274.2 1341.7,237.5 1380,225' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M40,300 C75.0,291.7 178.3,245.0 250,250 C321.7,255.0 411.7,313.0 470,330 C528.3,347.0 545.0,353.7 600,352 C655.0,350.3 750.0,331.7 800,320 C850.0,308.3 866.7,293.7 900,282 C933.3,270.3 920.0,272.0 1000,250 C1080.0,228.0 1316.7,166.7 1380,150' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M250,250 C263.3,231.7 301.7,171.7 330,140 C358.3,108.3 396.7,80.8 420,60 C443.3,39.2 461.7,22.5 470,15' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M470,330 C478.3,313.7 498.3,253.7 520,232 C541.7,210.3 570.0,215.3 600,200 C630.0,184.7 673.3,170.8 700,140 C726.7,109.2 750.0,35.8 760,15' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M600,352 C603.7,370.0 622.0,425.3 622,460 C622.0,494.7 597.0,523.3 600,560 C603.0,596.7 640.0,641.3 640,680 C640.0,718.7 608.0,764.5 600,792 C592.0,819.5 593.3,836.2 592,845' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M800,320 C809.7,343.3 844.7,413.3 858,460 C871.3,506.7 873.0,552.5 880,600 C887.0,647.5 895.0,704.2 900,745 C905.0,785.8 908.3,828.3 910,845' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M1000,250 C1000.0,278.3 998.3,368.3 1000,420 C1001.7,471.7 1005.0,513.3 1010,560 C1015.0,606.7 1026.7,676.7 1030,700' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M940,120 C980.0,116.7 1128.3,89.2 1180,100 C1231.7,110.8 1216.7,172.5 1250,185 C1283.3,197.5 1358.3,176.7 1380,175' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M320,470 C326.7,485.0 343.3,528.0 360,560 C376.7,592.0 400.0,631.7 420,662 C440.0,692.3 456.7,720.3 480,742 C503.3,763.7 546.7,783.7 560,792' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M15,605 C40.0,604.2 120.8,597.2 165,600 C209.2,602.8 247.5,628.7 280,622 C312.5,615.3 346.7,570.3 360,560' fill='none' stroke='#4F8A6B' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/><path d='M160,400 C160.8,433.3 163.0,525.8 165,600 C167.0,674.2 170.8,804.2 172,845' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M15,765 C62.5,764.2 209.2,755.5 300,760 C390.8,764.5 490.0,790.0 560,792 C630.0,794.0 663.3,779.8 720,772 C776.7,764.2 828.3,757.0 900,745 C971.7,733.0 1070.0,715.0 1150,700 C1230.0,685.0 1341.7,662.5 1380,655' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M15,470 C40.0,467.0 114.2,452.0 165,452 C215.8,452.0 272.5,457.8 320,470 C367.5,482.2 410.0,519.2 450,525 C490.0,530.8 521.7,514.2 560,505 C598.3,495.8 636.7,484.2 680,470 C723.3,455.8 773.3,435.0 820,420 C866.7,405.0 905.0,400.0 960,380 C1015.0,360.0 1080.0,325.8 1150,300 C1220.0,274.2 1341.7,237.5 1380,225' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M40,300 C75.0,291.7 178.3,245.0 250,250 C321.7,255.0 411.7,313.0 470,330 C528.3,347.0 545.0,353.7 600,352 C655.0,350.3 750.0,331.7 800,320 C850.0,308.3 866.7,293.7 900,282 C933.3,270.3 920.0,272.0 1000,250 C1080.0,228.0 1316.7,166.7 1380,150' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M250,250 C263.3,231.7 301.7,171.7 330,140 C358.3,108.3 396.7,80.8 420,60 C443.3,39.2 461.7,22.5 470,15' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M470,330 C478.3,313.7 498.3,253.7 520,232 C541.7,210.3 570.0,215.3 600,200 C630.0,184.7 673.3,170.8 700,140 C726.7,109.2 750.0,35.8 760,15' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M600,352 C603.7,370.0 622.0,425.3 622,460 C622.0,494.7 597.0,523.3 600,560 C603.0,596.7 640.0,641.3 640,680 C640.0,718.7 608.0,764.5 600,792 C592.0,819.5 593.3,836.2 592,845' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M800,320 C809.7,343.3 844.7,413.3 858,460 C871.3,506.7 873.0,552.5 880,600 C887.0,647.5 895.0,704.2 900,745 C905.0,785.8 908.3,828.3 910,845' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M1000,250 C1000.0,278.3 998.3,368.3 1000,420 C1001.7,471.7 1005.0,513.3 1010,560 C1015.0,606.7 1026.7,676.7 1030,700' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M940,120 C980.0,116.7 1128.3,89.2 1180,100 C1231.7,110.8 1216.7,172.5 1250,185 C1283.3,197.5 1358.3,176.7 1380,175' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M320,470 C326.7,485.0 343.3,528.0 360,560 C376.7,592.0 400.0,631.7 420,662 C440.0,692.3 456.7,720.3 480,742 C503.3,763.7 546.7,783.7 560,792' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><path d='M15,605 C40.0,604.2 120.8,597.2 165,600 C209.2,602.8 247.5,628.7 280,622 C312.5,615.3 346.7,570.3 360,560' fill='none' stroke='#9CC9AF' stroke-opacity='.35' stroke-width='1.5' stroke-dasharray='10 12'/><rect x='1018' y='62' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1080' y='62' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1142' y='62' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1204' y='62' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1266' y='62' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1018' y='104' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1080' y='104' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1142' y='104' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1204' y='104' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1266' y='104' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1018' y='146' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1080' y='146' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1142' y='146' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1204' y='146' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1266' y='146' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1208' y='197' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1258' y='197' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1308' y='197' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1208' y='231' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1258' y='231' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><rect x='1308' y='231' width='44' height='26' rx='5' fill='#B9A27A' opacity='.85'/><polygon points='930,0 1374,0 1374,285 1190,300 1040,262 930,175' fill='url(#hatchR)' stroke='#E05A4F' stroke-width='3.5' stroke-dasharray='12 8'/><circle cx='222' cy='372' r='125' fill='url(#hatchR)' stroke='#E05A4F' stroke-width='3.5' stroke-dasharray='12 8'/><circle cx='82' cy='598' r='150' fill='url(#hatchR)' stroke='#E05A4F' stroke-width='3.5' stroke-dasharray='12 8'/><circle cx='860' cy='222' r='105' fill='url(#hatchR)' stroke='#E05A4F' stroke-width='3.5' stroke-dasharray='12 8'/><ellipse cx='380' cy='168' rx='88' ry='78' fill='url(#hatchP)' stroke='#A88BEB' stroke-width='3.5' stroke-dasharray='12 8'/><ellipse cx='590' cy='128' rx='128' ry='82' fill='url(#hatchP)' stroke='#A88BEB' stroke-width='3.5' stroke-dasharray='12 8'/><circle cx='1027' cy='640' r='90' fill='#F2C94C' fill-opacity='.14' stroke='#F2C94C' stroke-width='3.5' stroke-dasharray='12 8'/><rect x='386.0' y='447.0' width='92' height='62' rx='9' fill='#4D86C6'/><rect x='392.0' y='453.0' width='80' height='50' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='432' y='523.5' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>New Academic</text><text x='432' y='544.5' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Block (ACB)</text><rect x='462.0' y='363.0' width='96' height='70' rx='9' fill='#4D86C6'/><rect x='468.0' y='369.0' width='84' height='58' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='510' y='448.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Central Library</text><circle cx='368' cy='618' r='42.0' fill='#4D86C6'/><circle cx='368' cy='618' r='17.64' fill='#12422C'/><text x='368' y='675.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>FBS</text><circle cx='474' cy='672' r='42.0' fill='#4D86C6'/><circle cx='474' cy='672' r='17.64' fill='#12422C'/><text x='474' y='729.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>FCSE</text><circle cx='785' cy='528' r='45.0' fill='#4D86C6'/><circle cx='785' cy='528' r='18.9' fill='#12422C'/><text x='785' y='588.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>FMCE</text><circle cx='710' cy='658' r='50.0' fill='#4D86C6'/><circle cx='710' cy='658' r='21.0' fill='#12422C'/><text x='710' y='723.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>FME</text><rect x='606.0' y='290.0' width='84' height='44' rx='9' fill='#4D86C6'/><rect x='612.0' y='296.0' width='72' height='32' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='648' y='349.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Brabers</text><rect x='707.0' y='267.0' width='50' height='50' rx='9' fill='#4D86C6'/><rect x='713.0' y='273.0' width='38' height='38' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='732' y='332.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>ORIC</text><circle cx='565' cy='565' r='37.0' fill='#8FA79A'/><circle cx='565' cy='565' r='15.54' fill='#12422C'/><text x='565' y='617.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>AHA Auditorium</text><rect x='127.0' y='341.0' width='170' height='88' rx='9' fill='#D08A4E'/><rect x='133.0' y='347.0' width='158' height='76' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='212' y='325.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Hostels 11 & 12</text><rect x='25.0' y='500.0' width='74' height='220' rx='9' fill='#D08A4E'/><rect x='31.0' y='506.0' width='62' height='208' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='109.0' y='539.5' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='start' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Senior</text><text x='109.0' y='560.5' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='start' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>hostels</text><rect x='831.0' y='166.0' width='82' height='60' rx='9' fill='#D08A4E'/><rect x='837.0' y='172.0' width='70' height='48' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='872' y='127.5' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>New Girls</text><text x='872' y='148.4' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Hostel</text><rect x='190.0' y='561.0' width='96' height='48' rx='9' fill='#8FA79A'/><rect x='196.0' y='567.0' width='84' height='36' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='238' y='624.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Central mess</text><rect x='995.0' y='383.0' width='34' height='170' rx='9' fill='#8FA79A'/><rect x='1001.0' y='389.0' width='22' height='158' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='1038' y='398.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='start' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Tuck</text><rect x='886.0' y='319.0' width='58' height='52' rx='9' fill='#8FA79A'/><rect x='892.0' y='325.0' width='46' height='40' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='915' y='386.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Medical</text><rect x='870.0' y='630.0' width='44' height='40' rx='9' fill='#8FA79A'/><rect x='876.0' y='636.0' width='32' height='28' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='892' y='685.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>HBL</text><rect x='448.0' y='806.0' width='104' height='40' rx='9' fill='#8FA79A'/><rect x='454.0' y='812.0' width='92' height='28' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='500' y='861.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Admin Block</text><rect x='684.0' y='780.0' width='76' height='44' rx='9' fill='#8FA79A'/><rect x='690.0' y='786.0' width='64' height='32' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='722' y='839.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Guest House</text><rect x='335.0' y='139.0' width='86' height='62' rx='9' fill='#8FA79A'/><rect x='341.0' y='145.0' width='74' height='50' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='378' y='216.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Faculty Club</text><rect x='220.0' y='774.0' width='96' height='64' rx='6' fill='#2FA36A'/><rect x='226.0' y='780.0' width='84' height='52' fill='none' stroke='#fff' stroke-opacity='.7' stroke-width='2'/><line x1='268' y1='780.0' x2='268' y2='832.0' stroke='#fff' stroke-opacity='.7' stroke-width='2'/><circle cx='268' cy='806' r='10' fill='none' stroke='#fff' stroke-opacity='.7' stroke-width='2'/><text x='268' y='853.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Main Ground</text><rect x='108.0' y='785.0' width='39.0' height='54' rx='5' fill='#D9824A'/><rect x='153' y='785.0' width='39.0' height='54' rx='5' fill='#3E6FB0'/><text x='140' y='769.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Sports Complex</text><rect x='976.0' y='661.0' width='92' height='58' rx='9' fill='#8FA79A'/><rect x='982.0' y='667.0' width='80' height='46' rx='5' fill='none' stroke='#ffffff' stroke-opacity='.25' stroke-width='2'/><text x='1022' y='734.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>GIKI School</text><circle cx='228' cy='682' r='20.0' fill='#8FA79A'/><circle cx='228' cy='682' r='10.0' fill='#7BE0A4'/><circle cx='1090' cy='602' r='20.0' fill='#8FA79A'/><circle cx='1090' cy='602' r='10.0' fill='#7BE0A4'/><circle cx='600' cy='158' r='42.0' fill='#355A4A'/><circle cx='600' cy='158' r='35.0' fill='none' stroke='#F4FAF6' stroke-width='3'/><text x='600' y='160' font-size='40' font-weight='900' fill='#F4FAF6' text-anchor='middle' dominant-baseline='middle'>H</text><text x='654.0' y='158.0' font-size='19' font-weight='700' fill='#F4FAF6' text-anchor='start' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Helipad</text><line x1='222' y1='372' x2='398' y2='472' stroke='#F4FAF6' stroke-width='4' stroke-dasharray='3 11' stroke-linecap='round'/><rect x='273.12' y='418.0' width='116' height='32' rx='16' fill='#F4FAF6'/><text x='331.12' y='435.0' font-size='18' font-weight='800' fill='#0E3121' text-anchor='middle' dominant-baseline='middle'>200 m walk</text><line x1='82' y1='598' x2='192' y2='745' stroke='#F4FAF6' stroke-width='4' stroke-dasharray='3 11' stroke-linecap='round'/><rect x='65.8' y='637.86' width='116' height='32' rx='16' fill='#F4FAF6'/><text x='123.8' y='654.86' font-size='18' font-weight='800' fill='#0E3121' text-anchor='middle' dominant-baseline='middle'>190 m walk</text><line x1='860' y1='222' x2='705' y2='268' stroke='#F4FAF6' stroke-width='4' stroke-dasharray='3 11' stroke-linecap='round'/><rect x='743.1' y='223.48' width='116' height='32' rx='16' fill='#F4FAF6'/><text x='801.1' y='240.48' font-size='18' font-weight='800' fill='#0E3121' text-anchor='middle' dominant-baseline='middle'>160 m walk</text><text x='1160' y='225.0' font-size='20' font-weight='700' fill='#FFB4AC' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Staff housing: no-go</text><text x='380' y='262.0' font-size='18' font-weight='700' fill='#D7C8FF' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Society events only</text><text x='585' y='66.0' font-size='18' font-weight='700' fill='#D7C8FF' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>Society events only</text><text x='1027' y='752.0' font-size='18' font-weight='700' fill='#F2C94C' text-anchor='middle' dominant-baseline='middle' stroke='#0E3121' stroke-width='5' paint-order='stroke' stroke-linejoin='round'>10 km/h</text><rect x='34' y='36' width='1328' height='856' rx='36' fill='none' stroke='#7BE0A4' stroke-width='5' stroke-dasharray='22 12' opacity='.9'/><rect x='1001.750312320069' y='824' width='256.249687679931' height='58' rx='12' fill='#0E3121' opacity='.85'/><line x1='1015.750312320069' y1='864' x2='1244.0' y2='864' stroke='#F4FAF6' stroke-width='5'/><line x1='1015.750312320069' y1='855' x2='1015.750312320069' y2='869' stroke='#F4FAF6' stroke-width='4'/><line x1='1244.0' y1='855' x2='1244.0' y2='869' stroke='#F4FAF6' stroke-width='4'/><text x='1129.8751561600345' y='844' font-size='18' font-weight='700' fill='#F4FAF6' text-anchor='middle'>\u2248 200 m</text><circle cx='1314' cy='834' r='34' fill='#0E3121' opacity='.85' stroke='#7BE0A4' stroke-width='2'/><polygon points='1314,808 1324,838 1304,838' fill='#7BE0A4'/><text x='1314' y='854' font-size='18' font-weight='900' fill='#F4FAF6' text-anchor='middle'>N</text></g>";
+const $ = id => document.getElementById(id);
+// icon colours written as the dark-theme hex map to theme tokens, so every icon recolours itself when the theme changes
+const ICOL = {'#7BE0A4': 'var(--accent)', '#F4FAF6': 'var(--light)', '#7fa892': 'var(--dim)', '#FF9C92': 'var(--danger)'};
+function I(n, c, s){ const v = ICONS[n] || ''; c = ICOL[c] || c; return v.replace('<svg', `<svg class="i" width="${s||20}" height="${s||20}" style="color:${c||'currentColor'}"`); }
+function hydrate(root){ (root||document).querySelectorAll('[data-i]').forEach(el => {
+  const svg = I(el.dataset.i, el.dataset.c || (el.classList.contains('pill') ? '#7BE0A4' : 'currentColor'), +(el.dataset.s || 18));
+  if (el.classList.contains('pill')) el.insertAdjacentHTML('afterbegin', svg); else el.innerHTML = svg;
+  el.removeAttribute('data-i'); }); }
+const fmt = n => 'PKR ' + Math.round(n).toLocaleString('en-US');
+const haptic = () => { try { if (!S || S.prefs.haptics) window.Android && Android.haptic(); } catch (e) {} };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ------------------------------------------------------------------ campus data (deck map + model/campus_distances.py)
+const NAMES = [
+  ['ACB', 'Academic Block (ACB)', 'Next to the Central Library'],
+  ['FBS/FCSE', 'FBS / FCSE quad', 'Between the two faculty blocks'],
+  ['AHA', 'AHA Auditorium', 'Central hub of the campus'],
+  ['FME/FMCE', 'FME / FMCE', 'Mechanical and materials faculties'],
+  ['Brabers', 'Brabers Building / ORIC', 'Closest dock to the New Girls Hostel'],
+  ['Tuck', 'Tuck', 'Food and shops, busy in the evening'],
+  ['Admin', 'Admin Block / Guest House', 'Visitors and admin offices'],
+  ['Sports', 'Sports Complex', 'Main ground, courts and senior hostels'],
+];
+const DOCKS = MAPDATA.docks.map(([x, y], i) => ({n: i + 1, x, y, short: NAMES[i][0], name: NAMES[i][1], sub: NAMES[i][2]}));
+const ROAD = MAPDATA.road, F = MAPDATA.frame, SLOTS = 5;
+const USER = {x: MAPDATA.user[0], y: MAPDATA.user[1]};
+const SLOW = MAPDATA.slow.map(([x, y, r]) => ({x, y, r}));
+const DAY = 864e5;
+function seed(){
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const at = (d, h, m) => base.getTime() - d * DAY + (h * 60 + m) * 6e4;
+  const trips = [[9,1,3,9,2,12],[6,8,6,17,35,23],[4,2,7,11,10,4],[3,5,6,19,20,9],[2,8,1,8,51,17],[1,1,6,13,5,31],[1,8,3,18,42,23]];
+  const rides = trips.map(([d, f, t, h, m, sc], i) => { const dist = ROAD[f-1][t-1];
+    return {id: 'R' + (4100 + i), ts: at(d, h, m), from: f, to: t, m: dist, fare: 50 + 8 * Math.floor(dist / 100 + 1e-9), mins: Math.max(1, Math.round(dist / 250)), scooter: sc, rating: [5,4,5,5,4,5,5][i]}; });
+  const tx = [{ts: at(12, 20, 4), type: 'topup', amount: 200, method: 'Sign-up bonus'},
+              {ts: at(12, 20, 6), type: 'topup', amount: 1000, method: 'JazzCash'},
+              {ts: at(5, 21, 15), type: 'topup', amount: 500, method: 'Easypaisa'}];
+  rides.forEach(r => tx.push({ts: r.ts + r.mins * 6e4, type: 'ride', amount: -r.fare, ride: r.id}));
+  tx.sort((a, b) => a.ts - b.ts);
+  return {rides: rides.reverse(), tx: tx.reverse(), bal: tx.reduce((s, t) => s + t.amount, 0)};
+}
+function DEFAULT(){
+  const h = seed();
+  return {v: 2, bal: h.bal, rides: h.rides, tx: h.tx, welcomed: false,
+    scoot: [3,2,4,3,2,1,3,4], batt: [[92,86,71],[78,64],[95,88,80,52],[90,83,67],[99,71],[84],[93,90,58],[97,89,81,60]],
+    profile: {name: 'Hamza Khan', reg: '2023245', email: 'u2023245@giki.edu.pk', phone: '+92 312 4567890', faculty: 'FCSE', batch: '2023', hostel: 'Hostel 11', emergency: 'Father · +92 300 1112233', since: base0()},
+    prefs: {haptics: true, receipts: true, dockAlerts: true, helmet: true, autoTop: false, promos: false, prefDock: 1, display: 'auto', theme: 'dark'},
+    methods: [{name: 'JazzCash', num: '0312 ••• 7890', def: true}, {name: 'Easypaisa', num: '0345 ••• 1122', def: false}, {name: 'RAAST', num: 'IBAN ••• 4521', def: false}]};
+}
+function base0(){ const d = new Date(Date.now() - 12 * DAY); return d.toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}); }
+let S; try { S = JSON.parse(localStorage.getItem('gikiscoot')); } catch (e) {}
+if (!S || S.v !== 2){ const w = !!(S && S.welcomed); S = DEFAULT(); S.welcomed = w; }
+if (!S.prefs.theme) S.prefs.theme = 'dark';
+const save = () => { try { localStorage.setItem('gikiscoot', JSON.stringify(S)); } catch (e) {} };
+let sel = 1;
+const fare = m => 50 + 8 * Math.floor(m / 100 + 1e-9);
+
+// ------------------------------------------------------------------ screen analysis: measure the screen, classify it and scale the UI to fit
+// Runs at start-up and again whenever the usable area changes (rotation, split screen, a foldable opening, a desktop window resize).
+const SIZES = {small: ['Smaller', 0.9], auto: ['Default', 1], large: ['Larger', 1.12]};
+let K = 1, SCR = null;                       // K = UI scale (screen px per layout px), SCR = latest analysis
+function nativeInfo(){ try { return window.Android && Android.screenInfo ? JSON.parse(Android.screenInfo()) : null; } catch (e) { return null; } }
+function safeInsets(){                     // iPhone notch / Dynamic Island and home bar, in CSS px (all 0 elsewhere)
+  const el = $('safe'); if (!el) return {t: 0, r: 0, b: 0, l: 0};
+  const cs = getComputedStyle(el), px = v => parseFloat(v) || 0;
+  return {t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft)};
+}
+function analyseScreen(){
+  const ins = safeInsets();
+  const w = (window.innerWidth || document.documentElement.clientWidth) - ins.l - ins.r;
+  const h = (window.innerHeight || document.documentElement.clientHeight) - ins.t - ins.b;
+  const n = nativeInfo() || {}, font = n.font || 1;
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+  if (SCR && typing && w === SCR.w && h < SCR.h)                 // the keyboard opened: keep the scale, just use the shorter height
+    return Object.assign({}, SCR, {h, lh: h / SCR.k});
+  const short = Math.min(w, h), land = w > h * 1.05;
+  const cls = short < 360 ? 'compact phone' : short < 400 ? 'phone' : short < 600 ? 'large phone' : short < 840 ? 'tablet' : 'large tablet';
+  let k;
+  if (short >= 600) k = clamp(short / 620, 1, 1.4);                    // tablet: phone-sized controls, the extra room goes to the layout
+  else if (land) k = clamp(h / 430, 0.78, 1.1);                        // phone on its side: fit the height
+  else k = clamp(Math.min(w / 396, h / 640), 0.8, 1.3);                // phone upright: fit the 396 dp design width, never squash the height
+  if (font > 1) k *= Math.min(1.15, 1 + (font - 1) * 0.5);            // respect a larger system font size, gently
+  k *= (SIZES[S.prefs.display] || SIZES.auto)[1];
+  const lw = w / k, lh = h / k;
+  return {w, h, k, lw, lh, land, cls, wide: lw >= 700 && lw > lh * 1.15, font, ins,
+          density: n.density || window.devicePixelRatio || 1, model: n.model || '', src: n.src || 'browser'};
+}
+function applyScreen(){
+  const s = analyseScreen(), prev = SCR, root = document.documentElement, app = $('app');
+  SCR = s; K = s.k;
+  app.style.width = s.lw + 'px'; app.style.height = s.lh + 'px'; app.style.transform = `scale(${s.k})`;
+  const ins = s.ins || {t: 0, r: 0, b: 0, l: 0};
+  app.style.left = ins.l + 'px'; app.style.top = ins.t + 'px';
+  root.classList.toggle('notched', ins.t + ins.b + ins.l + ins.r > 0);
+  root.style.setProperty('--vw', s.lw / 100 + 'px'); root.style.setProperty('--vh', s.lh / 100 + 'px');
+  root.style.setProperty('--side', (s.lw < 860 ? 330 : 370) + 'px');
+  root.dataset.layout = s.wide ? 'wide' : 'phone';
+  root.dataset.orient = s.land ? 'landscape' : 'portrait';
+  root.dataset.device = s.cls.replace(' ', '-');
+  s.lh < 720 ? root.dataset.short = '' : delete root.dataset.short;
+  s.lh < 520 ? root.dataset.tiny = '' : delete root.dataset.tiny;
+  moveTabInd(false);
+  if (prev && (prev.lw !== s.lw || prev.lh !== s.lh || prev.k !== s.k)){
+    if (!REDUCED && (prev.wide !== s.wide || prev.land !== s.land)) app.animate([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease-out'});
+    requestAnimationFrame(() => {
+      PANEL_UPD.forEach(f => f()); moveTabInd(false);
+      if (cur === 'home') focusHome(true); else if (cur === 'ride') fitRide(true);
+      if (cur === 'account') renderAccount();
+    });
+  }
+}
+let rzFrame = 0;
+function onScreenChange(){ cancelAnimationFrame(rzFrame); rzFrame = requestAnimationFrame(applyScreen); }
+const cap = t => t[0].toUpperCase() + t.slice(1);
+
+// ------------------------------------------------------------------ appearance: dark (the slides' look), light, or follow the phone
+const THEMES = {light: 'Light', dark: 'Dark', system: 'System'};
+let THEME = null;                                           // the theme actually showing: 'dark' or 'light'
+function phoneDark(){ const n = nativeInfo(); return n && n.night !== undefined ? !!n.night : !matchMedia('(prefers-color-scheme: light)').matches; }
+function applyTheme(fade){
+  const t = S.prefs.theme === 'system' ? (phoneDark() ? 'dark' : 'light') : S.prefs.theme === 'light' ? 'light' : 'dark';
+  if (t === THEME) return;
+  const root = document.documentElement;
+  if (fade && !REDUCED){ root.classList.add('theming'); clearTimeout(applyTheme.t); applyTheme.t = setTimeout(() => root.classList.remove('theming'), 420); }
+  THEME = t; root.dataset.theme = t;
+  try { window.Android && Android.setTheme && Android.setTheme(t === 'dark'); } catch (e) {}
+  if (homeMV){ homeMV.repaint(); rideMV.repaint(); }
+  themeBtn();
+}
+function themeBtn(){ const b = $('themeBtn'); if (b) b.innerHTML = I(THEME === 'dark' ? 'sun' : 'moon', '#F4FAF6', 20); }
+function setTheme(key, ev){
+  if (S.prefs.theme === key) return;
+  S.prefs.theme = key; save(); haptic();
+  const run = () => { applyTheme(false); if (cur === 'account') renderAccount(); };
+  if (REDUCED || !document.startViewTransition){ applyTheme(true); if (cur === 'account') renderAccount(); return; }
+  const x = ev ? ev.clientX : innerWidth / 2, y = ev ? ev.clientY : innerHeight / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(run).ready.then(() => document.documentElement.animate(
+    {clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`]},
+    {duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
+}
+function quickTheme(ev){ setTheme(THEME === 'dark' ? 'light' : 'dark', ev); toast(THEME === 'dark' ? 'Dark mode on' : 'Light mode on', THEME === 'dark' ? 'moon' : 'sun'); }
+window.onSystemTheme = () => { if (S.prefs.theme === 'system') applyTheme(true); };   // the phone switched between light and dark
+const screenLine = () => `${Math.round(SCR.w)} × ${Math.round(SCR.h)} dp · ${SCR.cls}, ${SCR.land ? 'landscape' : 'portrait'}`;
+
+// Catmull-Rom spline through points (same curve style as deck/make_map.py roads)
+function smooth(p){
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < p.length - 1; i++){
+    const p0 = p[i-1] || p[i], p1 = p[i], p2 = p[i+1], p3 = p[i+2] || p2;
+    d += ` C${p1[0] + (p2[0]-p0[0])/6},${p1[1] + (p2[1]-p0[1])/6} ${p2[0] - (p3[0]-p1[0])/6},${p2[1] - (p3[1]-p1[1])/6} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+const routePts = (a, b) => MAPDATA.routes[`${a}-${b}`];
+// every copy of the campus map gets its own id prefix, so one copy never borrows another's clip path or hatching
+let campusN = 0;
+let CAMPUS_LIGHT = null;
+function campusLight(){              // same deck map, recoloured for light mode: pale ground, white roads, dark labels
+  return CAMPUS_LIGHT || (CAMPUS_LIGHT = CAMPUS
+    .replace(/(<text[^>]*?)fill='#F4FAF6'/g, "$1fill='#1B3A2B'").replace(/stroke='#0E3121'/g, "stroke='#EEF5F0'")
+    .replace(/height='880' fill='#0E3121'/, "height='880' fill='#E3EEE6'")
+    .replace(/#12422C/g, '#C9E2D1').replace(/#0A2619/g, '#BCD0C3').replace(/#4F8A6B/g, '#FFFFFF').replace(/#9CC9AF/g, '#7F9C8C')
+    .replace(/fill='#D7C8FF'/g, "fill='#6A4BC4'").replace(/fill='#FFB4AC'/g, "fill='#C2392F'"));
+}
+function campus(){ const p = 'c' + (++campusN) + '-';
+  return (THEME === 'light' ? campusLight() : CAMPUS).replace(/\bid=(["'])/g, `id=$1${p}`).replace(/url\(#/g, `url(#${p}`).replace(/href=(["'])#/g, `href=$1#${p}`); }
+
+// ------------------------------------------------------------------ MapView: the deck's campus map with pan, pinch-zoom and overlays
+class MapView {
+  constructor(el, o){
+    this.el = el; this.o = o || {}; this.top = this.o.top || 0; this.bottom = 0; this.left = 0;
+    el.className = 'mapbox';
+    el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><g class="campus">${campus()}</g><g class="ov-route"></g><g class="ov-pins"></g><g class="ov-top"></g></svg>`;
+    this.svg = el.firstChild;
+    this.cx = F[0] + F[2] / 2; this.cy = F[1] + F[3] / 2; this.s = 0.4;
+    this.bind();
+    new ResizeObserver(() => { this.clampView(); this.apply(); }).observe(el);
+  }
+  layer(n){ return this.svg.querySelector('.ov-' + n); }
+  repaint(){ this.svg.querySelector('.campus').innerHTML = campus(); }
+  get W(){ return this.el.clientWidth || 396; }
+  get H(){ return this.el.clientHeight || 800; }
+  vcy(){ return (this.top + this.H - this.bottom) / 2; }                       // centre of the part not covered by panels
+  vcx(){ return (this.left + this.W) / 2; }
+  loc(px, py){ const r = this.el.getBoundingClientRect(); return {x: (px - r.left) / K, y: (py - r.top) / K}; }   // screen px -> layout px
+  minS(){ return Math.min((this.W - this.left) / (F[2] + 60), Math.max(80, this.H - this.top - this.bottom) / (F[3] + 60)); }
+  clampView(){
+    this.s = clamp(this.s, this.minS(), 2.6);
+    this.cx = clamp(this.cx, F[0], F[0] + F[2]); this.cy = clamp(this.cy, F[1], F[1] + F[3]);
+  }
+  apply(){
+    const s = this.s;
+    this.svg.setAttribute('viewBox', `${this.cx - this.vcx() / s} ${this.cy - this.vcy() / s} ${this.W / s} ${this.H / s}`);
+    for (const g of this.svg.querySelectorAll('[data-px]')) g.setAttribute('transform', `translate(${g.dataset.px},${g.dataset.py}) scale(${1 / s})`);
+    for (const p of this.svg.querySelectorAll('[data-sw]')){
+      p.setAttribute('stroke-width', p.dataset.sw / s);
+      if (p.dataset.dash) p.setAttribute('stroke-dasharray', p.dataset.dash.split(' ').map(v => v / s).join(' '));
+    }
+  }
+  place(g, x, y){ g.dataset.px = x; g.dataset.py = y; g.setAttribute('transform', `translate(${x},${y}) scale(${1 / this.s})`); }
+  view(cx, cy, s, ms){
+    cancelAnimationFrame(this.anim);
+    const a = {cx: this.cx, cy: this.cy, s: this.s}, t0 = performance.now(); ms = ms === undefined ? 450 : ms;
+    const b = {cx, cy, s: clamp(s, this.minS(), 2.6)};
+    if (!ms){ Object.assign(this, b); this.clampView(); return this.apply(); }
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);
+      this.cx = a.cx + (b.cx - a.cx) * e; this.cy = a.cy + (b.cy - a.cy) * e; this.s = a.s * Math.pow(b.s / a.s, e);
+      this.apply(); if (t < 1) this.anim = requestAnimationFrame(step); else { this.clampView(); this.apply(); }
+    };
+    this.anim = requestAnimationFrame(step);
+  }
+  fit(x0, y0, x1, y1, pad, maxS, ms){
+    pad = pad || 60;
+    const s = Math.min(maxS || 1.3, (this.W - this.left) / (x1 - x0 + 2 * pad), Math.max(80, this.H - this.top - this.bottom) / (y1 - y0 + 2 * pad));
+    this.view((x0 + x1) / 2, (y0 + y1) / 2, s, ms);
+  }
+  zoomBy(k){ this.view(this.cx, this.cy, this.s * k, 250); }
+  toMap(px, py){ const p = this.loc(px, py); return {x: this.cx + (p.x - this.vcx()) / this.s, y: this.cy + (p.y - this.vcy()) / this.s}; }
+  bind(){
+    const P = new Map(); let moved = false, down = null;
+    const el = this.el;
+    el.addEventListener('pointerdown', e => {
+      el.setPointerCapture(e.pointerId); P.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (P.size === 1){ moved = false; down = {x: e.clientX, y: e.clientY}; }
+      cancelAnimationFrame(this.anim);
+    });
+    el.addEventListener('pointermove', e => {
+      if (!P.has(e.pointerId)) return;
+      const prev = [...P.values()].map(p => ({...p})), old = P.get(e.pointerId);
+      P.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (P.size === 1){
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) moved = true;
+        if (moved){ this.cx -= (e.clientX - old.x) / K / this.s; this.cy -= (e.clientY - old.y) / K / this.s; }
+      } else if (P.size === 2){
+        moved = true;
+        const [a, b] = prev, [c, d] = [...P.values()];
+        const m0 = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}, m1 = {x: (c.x + d.x) / 2, y: (c.y + d.y) / 2};
+        const anchor = this.toMap(m0.x, m0.y);
+        this.s = clamp(this.s * Math.hypot(c.x - d.x, c.y - d.y) / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), this.minS(), 2.6);
+        const p1 = this.loc(m1.x, m1.y);
+        this.cx = anchor.x - (p1.x - this.vcx()) / this.s; this.cy = anchor.y - (p1.y - this.vcy()) / this.s;
+      }
+      this.clampView(); this.apply();
+    });
+    const up = e => {
+      if (!P.has(e.pointerId)) return;
+      P.delete(e.pointerId);
+      if (!moved && !P.size && e.type === 'pointerup' && this.o.onTap) this.o.onTap(this.toMap(e.clientX, e.clientY), this);
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', e => {
+      e.preventDefault();
+      const anchor = this.toMap(e.clientX, e.clientY), p = this.loc(e.clientX, e.clientY);
+      this.s = clamp(this.s * Math.exp(-e.deltaY / 500), this.minS(), 2.6);
+      this.cx = anchor.x - (p.x - this.vcx()) / this.s; this.cy = anchor.y - (p.y - this.vcy()) / this.s;
+      this.clampView(); this.apply();
+    }, {passive: false});
+  }
+}
+
+// pins and markers are drawn in screen pixels (scaled by 1/zoom) so they stay the same size at any zoom
+function pinSVG(d, mode){       // mode: '' | 'sel' | 'dest' | 'dim'
+  const big = mode === 'sel', r = big ? 21 : 16;
+  return `<g data-px="${d.x}" data-py="${d.y}" opacity="${mode === 'dim' ? .6 : 1}">
+    <circle r="${r + 8}" fill="#7BE0A4" opacity="${big ? .35 : .2}">${big ? `<animate attributeName="r" values="${r+5};${r+13};${r+5}" dur="2.4s" repeatCount="indefinite"/>` : ''}</circle>
+    <circle r="${r}" fill="${big ? '#7BE0A4' : '#1F7A4D'}" stroke="${mode === 'dest' ? '#7BE0A4' : '#F4FAF6'}" stroke-width="${mode === 'dest' ? 4.5 : 3}"/>
+    <text y="${big ? 7 : 5.5}" text-anchor="middle" font-size="${big ? 19 : 16}" font-weight="900" font-family="Roboto,Segoe UI,sans-serif" fill="${big ? '#0B2A1C' : '#F4FAF6'}">${d.n}</text></g>`;
+}
+const youSVG = () => `<g data-px="${USER.x}" data-py="${USER.y}"><circle r="18" fill="#5AB0FF" opacity=".25"><animate attributeName="r" values="12;24;12" dur="2s" repeatCount="indefinite"/></circle><circle r="9" fill="#5AB0FF" stroke="#fff" stroke-width="3"/></g>`;
+const scooterSVG = () => `<g id="rideSc" data-px="0" data-py="0"><circle r="26" fill="#7BE0A4" opacity=".28"/><circle r="17" fill="#F4FAF6" stroke="#7BE0A4" stroke-width="4"/><g transform="translate(-11,-11) scale(.92)" stroke="#0B2A1C" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round">${(ICONS['scooter-electric'] || '').replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, '').replace('</svg>', '')}</g></g>`;
+function routeSVG(a, b, withDone){
+  const d = smooth(routePts(a, b));
+  return `<path d="${d}" fill="none" stroke="#0A2619" data-sw="11" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+    <path d="${d}" fill="none" stroke="#7BE0A4" data-sw="5.5" data-dash="0.1 11" stroke-linecap="round"/>
+    ${withDone ? `<path id="rideDone" d="${d}" fill="none" stroke="#7BE0A4" data-sw="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 99999"/>` : ''}`;
+}
+function routeBox(a, b){
+  const p = routePts(a, b), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+// tap on the map: docks first, then explain the zones from the deck map
+function mapTap(pt, mv){
+  const near = DOCKS.map(d => [d, Math.hypot(d.x - pt.x, d.y - pt.y) * mv.s]).sort((a, b) => a[1] - b[1])[0];
+  if (near[1] < 30){ if (mv.o.onDock) mv.o.onDock(near[0].n); return; }
+  const inC = (x, y, r) => Math.hypot(pt.x - x, pt.y - y) < r;
+  if (SLOW.some(z => inC(z.x, z.y, z.r))) return toast('Slow zone at GIKI School: the tracker caps scooters at 10 km/h here.', 'gauge');
+  if (MAPDATA.nogo.some(([x, y, r]) => inC(x, y, r))) return toast('No-go zone: hostels. Scooters slow down and stop at the edge; walk to the nearest dock.', 'map-pin-off');
+  if (inPoly(pt, MAPDATA.residential)) return toast('No-go zone: staff housing. Scooters cannot enter.', 'map-pin-off');
+  if (MAPDATA.restricted.some(([x, y, rx, ry]) => ((pt.x - x) / rx) ** 2 + ((pt.y - y) / ry) ** 2 < 1)) return toast('Faculty Club and helipad road: open to scooters only when a society books an event.', 'calendar-event');
+}
+function inPoly(p, poly){ let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++){ const [xi, yi] = poly[i], [xj, yj] = poly[j];
+  if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) c = !c; } return c; }
+
+// keep each map's uncovered area in sync with the panels drawn over it
+const PANEL_UPD = [];
+function watchPanel(mv, panel, ctl, top){
+  const upd = () => {
+    const wide = document.documentElement.dataset.layout === 'wide';
+    mv.top = wide ? 0 : top; mv.bottom = wide ? 0 : panel.offsetHeight; mv.left = wide ? panel.offsetLeft + panel.offsetWidth : 0;
+    if (ctl) ctl.style.bottom = (wide ? 16 : panel.offsetHeight + 12) + 'px';
+    mv.clampView(); mv.apply();
+  };
+  new ResizeObserver(upd).observe(panel); PANEL_UPD.push(upd); upd();
+}
+
+// ------------------------------------------------------------------ navigation
+let cur = 'splash', swap = null;
+const TABBED = ['home', 'activity', 'account'];
+const DEPTH = {splash: 0, welcome: 0, home: 1, activity: 1, account: 1, scan: 2, ride: 3, receipt: 4};
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+function go(id){
+  if (id === cur) return;
+  const from = cur, A = $(from), B = $(id);
+  if (swap) swap.end();                                   // a new tap interrupts the previous transition cleanly
+  A.classList.remove('on'); B.classList.add('on'); cur = id;
+  $('tabs').classList.toggle('hide', !TABBED.includes(id));
+  document.documentElement.classList.toggle('tabbed', TABBED.includes(id));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.t === id));
+  moveTabInd(true);
+  if (id === 'home'){ renderHome(); focusHome(false); }
+  if (id === 'activity') renderActivity('enter');
+  if (id === 'account') renderAccount(true);
+  if (id === 'receipt' || id === 'welcome') stagger($(id).children, 140);
+  if (id === 'home' && !S.welcomed){ S.welcomed = true; save(); }
+  transition(A, B, from, id);
+}
+// tabs slide sideways along one axis; deeper screens rise over the current one; going back lets them drop away
+function transition(A, B, from, to){
+  if (REDUCED) return;
+  const ti = TABBED.indexOf(from), tj = TABBED.indexOf(to);
+  let a, b, ms = 340, top = B;
+  if (from === 'splash'){
+    a = [{opacity: 1}, {opacity: 0}]; b = [{opacity: 0, transform: 'scale(1.04)'}, {opacity: 1, transform: 'none'}]; ms = 480;
+  } else if (ti >= 0 && tj >= 0){
+    const d = tj > ti ? 1 : -1; ms = 300;
+    a = [{opacity: 1, transform: 'none'}, {opacity: 0, transform: `translateX(${-d * 56}px)`}];
+    b = [{opacity: 0, transform: `translateX(${d * 56}px)`}, {opacity: 1, transform: 'none'}];
+  } else if (DEPTH[to] > DEPTH[from]){
+    a = [{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'scale(.94)'}];
+    b = [{opacity: 0, transform: 'translateY(64px)'}, {opacity: 1, transform: 'none'}];
+  } else {
+    top = A; ms = 320;
+    a = [{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(64px)'}];
+    b = [{opacity: 0, transform: 'scale(.94)'}, {opacity: 1, transform: 'none'}];
+  }
+  A.classList.add('leaving'); top.style.zIndex = 2;
+  const aa = A.animate(a, {duration: ms, easing: EASE, fill: 'forwards'});
+  const bb = B.animate(b, {duration: ms, easing: EASE});
+  const s = swap = {end(){ aa.cancel(); bb.cancel(); A.classList.remove('leaving'); A.style.zIndex = B.style.zIndex = ''; if (swap === s) swap = null; }};
+  aa.onfinish = () => s.end();
+}
+function moveTabInd(animate){
+  const t = document.querySelector('.tab.on'), ind = $('tabInd');
+  if (!t || !ind) return;
+  const w = Math.min(56, t.offsetWidth * 0.42);
+  if (!animate) ind.style.transition = 'none';
+  ind.style.width = w + 'px'; ind.style.transform = `translateX(${t.offsetLeft + (t.offsetWidth - w) / 2}px)`;
+  if (!animate){ ind.offsetWidth; ind.style.transition = ''; }
+}
+// list sections fade up one after another when a screen opens
+function stagger(els, delay){
+  if (REDUCED) return;
+  [...els].slice(0, 14).forEach((el, i) => el.animate([{opacity: 0, transform: 'translateY(16px)'}, {opacity: 1, transform: 'none'}],
+    {duration: 420, delay: (delay || 70) + i * 38, easing: EASE, fill: 'backwards'}));
+}
+function swapIn(el, dx, dy){
+  if (REDUCED || !el) return;
+  el.animate([{opacity: .2, transform: `translate(${dx || 0}px,${dy || 0}px)`}, {opacity: 1, transform: 'none'}], {duration: 300, easing: EASE});
+}
+function toast(msg, icon){
+  $('toastIcon').innerHTML = I(icon || 'info-circle', 'var(--toast-ic)', 22); $('toastTxt').textContent = msg;
+  $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 2800);
+}
+function closeSheets(){ document.querySelectorAll('.sheet,.scrim').forEach(e => e.classList.remove('on')); }
+function openSheet(id){ $('scrim').classList.add('on'); $(id).classList.add('on'); }
+
+// ------------------------------------------------------------------ home
+let homeMV;
+function renderHome(){
+  const d = DOCKS[sel - 1];
+  homeMV.layer('route').innerHTML = '';
+  homeMV.layer('pins').innerHTML = youSVG() + DOCKS.map(x => pinSVG(x, x.n === sel ? 'sel' : '')).join('');
+  homeMV.apply();
+  const n = S.scoot[sel - 1], free = SLOTS - n;
+  $('dkName').textContent = `Dock ${d.n} · ${d.short}`;
+  $('dkSub').textContent = d.sub;
+  $('dkDist').textContent = Math.round(Math.hypot(d.x - USER.x, d.y - USER.y) * MAPDATA.walkM / 10) * 10 + ' m';
+  $('dkScoot').textContent = `${n} scooter${n === 1 ? '' : 's'}`;
+  $('dkFree').textContent = `${free} free slot${free === 1 ? '' : 's'}`;
+  $('dkBatt').textContent = S.batt[sel - 1].length ? S.batt[sel - 1].map(b => b + '%').join(' · ') : 'No scooters';
+  $('dkPrice').textContent = 'PKR 50 to unlock · PKR 8 per 100 m ridden · end at any dock';
+  $('homeBal').textContent = fmt(S.bal);
+  $('balPill').classList.toggle('low', S.bal < 100);
+}
+function focusHome(animate){
+  const ms = animate ? 450 : 0;
+  const d = DOCKS[sel - 1]; homeMV.fit(Math.min(d.x, USER.x), Math.min(d.y, USER.y), Math.max(d.x, USER.x), Math.max(d.y, USER.y), 150, 1.1, ms);
+}
+function selectDock(n){
+  haptic(); const changed = n !== sel; sel = n; renderHome();
+  if (changed) swapIn($('homePanel').firstElementChild, 0, 10);
+  const d = DOCKS[n - 1]; homeMV.view(d.x, d.y, homeMV.s, 400);
+}
+// dock finder: every dock sorted by walking distance from you, with the scooters waiting there
+const walkM = d => Math.round(Math.hypot(d.x - USER.x, d.y - USER.y) * MAPDATA.walkM / 10) * 10;
+function openDocks(){
+  $('dockList').innerHTML = DOCKS.slice().sort((a, b) => walkM(a) - walkM(b)).map(x => {
+    const n = S.scoot[x.n - 1], best = n ? Math.max(...S.batt[x.n - 1]) : 0;
+    return `<div class="item tap ${n ? '' : 'off'}" data-n="${x.n}"><div class="num">${x.n}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px">${x.name}</div><div class="muted" style="font-size:13px">${walkM(x)} m walk${n ? ` · best battery ${best}%` : ''}</div></div>
+      <div style="font-weight:800;color:${n ? 'var(--accent)' : 'var(--dim)'};white-space:nowrap">${n ? `${n} scooter${n === 1 ? '' : 's'}` : 'Empty'}</div></div>`; }).join('');
+  $('dockList').querySelectorAll('.item').forEach(it => it.onclick = () => {
+    if (it.classList.contains('off')) return toast('No scooters at that dock right now. Pick another one.', 'scooter-electric');
+    closeSheets(); selectDock(+it.dataset.n); });
+  openSheet('searchSheet');
+}
+
+// ------------------------------------------------------------------ scan
+let stream = null, scanTimer = null;
+function startScan(){
+  if (!S.scoot[sel - 1]) return toast(`No scooters at Dock ${sel} right now. Tap another dock.`, 'scooter-electric');
+  if (S.bal < 50 && S.prefs.autoTop) autoTopUp();
+  if (S.bal < 50) return toast('Top up your wallet first (tap your balance), or turn on Auto top-up in Account.', 'wallet');
+  $('scanAt').innerHTML = I('map-pin', '#7BE0A4', 16) + ` At Dock ${sel} · ${DOCKS[sel - 1].short}`;
+  $('fakeqr').innerHTML = I('qrcode', '#F4FAF6', 100);
+  go('scan');
+  if (window.Android && Android.requestCamera) Android.requestCamera(); else window.onCamera(true);
+}
+window.onCamera = async function(ok){
+  if (!ok || !navigator.mediaDevices) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    if (cur !== 'scan') return stopScan();
+    const v = $('cam'); v.srcObject = stream; v.style.display = 'block'; $('fakecam').style.opacity = 0; await v.play();
+    if ('BarcodeDetector' in window){
+      const det = new BarcodeDetector({formats: ['qr_code']});
+      scanTimer = setInterval(async () => {
+        try { const r = await det.detect(v); if (r.length){ const m = (r[0].rawValue.match(/\d+/) || ['17'])[0]; scanned(+m % 100 || 17); } } catch (e) {}
+      }, 400);
+    }
+  } catch (e) { /* no camera: keep the animated viewfinder */ }
+};
+function stopScan(){
+  clearInterval(scanTimer); scanTimer = null;
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  $('cam').style.display = 'none'; $('fakecam').style.opacity = 1;
+}
+function scanned(id){
+  if (cur !== 'scan') return;
+  stopScan(); haptic(); scooterNo = id;
+  $('busyTxt').textContent = `Unlocking scooter ${id}…`; $('busyOv').classList.add('on');
+  setTimeout(() => {
+    $('busyOv').classList.remove('on');
+    $('unlockTitle').textContent = `Scooter ${id} unlocked`;
+    const bt = Math.max(...S.batt[sel - 1]);
+    $('unlockSub').innerHTML = `Xiaomi 4 Pro · battery ${bt}%, about ${Math.round(bt * KM_FULL / 100)} km<br>Tracker online · top speed locked at 20 km/h`
+      + (S.prefs.helmet ? `<div class="pill" style="margin-top:16px;font-size:15px;color:var(--light)">${I('helmet', '#7BE0A4', 18)} Take the helmet from the slot and put it on first.</div>` : '');
+    $('unlockOv').classList.add('on'); haptic();
+    setTimeout(() => {
+      $('unlockOv').classList.remove('on');
+      beginRide();
+    }, 1700);
+  }, 1100);
+}
+
+// ------------------------------------------------------------------ ride simulation
+const KM_FULL = 29;                                     // km on a full charge (Xiaomi 4 Pro, 446 Wh, 20 km/h, model/model.py)
+let R = null, rideMV, lastRide = null, scooterNo = 17; const TIME_SCALE = 7;              // the demo runs 7x faster than a real ride
+// No destination is chosen: the app only tracks the distance ridden and shows the nearest dock.
+// Demo script: the ride follows the roads to the Tuck shops (not Dock 6), stops there, and the rider then parks at the nearest dock.
+const RIDE_STOP = 'tuck', STOP_NAME = 'the Tuck shops';
+const pathM = pts => pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0) * MAPDATA.mPerPx;
+const ptsBox = pts => [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function nearestDock(x, y){            // straight line x road detour, rounded to 10 m
+  const d = DOCKS.map(k => [k, Math.hypot(k.x - x, k.y - y) * MAPDATA.mPerPx * 1.3]).sort((a, b) => a[1] - b[1])[0];
+  return {dock: d[0], m: Math.max(10, Math.round(d[1] / 10) * 10)};
+}
+function trailSVG(pts){                // only the part already ridden is drawn (it grows behind the scooter)
+  const d = smooth(pts);
+  return `<path id="rideCase" d="${d}" fill="none" stroke="#0A2619" data-sw="11" stroke-linecap="round" stroke-linejoin="round" opacity=".85" stroke-dasharray="0 99999"/>
+    <path id="rideDone" d="${d}" fill="none" stroke="#7BE0A4" data-sw="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 99999"/>`;
+}
+function setTrail(pts){
+  rideMV.layer('route').innerHTML = trailSVG(pts); rideMV.apply();
+  R.pts = pts; R.total = pathM(pts); R.done = $('rideDone'); R.cas = $('rideCase'); R.len = R.done.getTotalLength();
+}
+function endLabel(txt, ready){
+  $('endBtn').innerHTML = I('parking', 'currentColor', 27) + ' ' + txt;
+  $('endBtn').classList.toggle('dim', !ready); $('endBtn').classList.toggle('pulse', !!ready);
+}
+function beginRide(){
+  const from = sel;
+  const bi = S.batt[from - 1].indexOf(Math.max(...S.batt[from - 1])), batt = S.batt[from - 1][bi];
+  S.batt[from - 1].splice(bi, 1); S.scoot[from - 1]--; save();
+  R = {scooter: scooterNo, from, to: null, leg: 'ride', m: 0, secs: 0, speed: 0, batt, batt0: batt, arrived: false, throttle: false, last: performance.now(), limit: 20};
+  setTrail(MAPDATA.routes[`${from}-${RIDE_STOP}`]);
+  rideMV.layer('pins').innerHTML = DOCKS.map(x => pinSVG(x, '')).join('');
+  rideMV.layer('top').innerHTML = scooterSVG();
+  R.sc = $('rideSc');
+  endLabel('End ride at a dock', false);
+  $('banner').classList.remove('on');
+  go('ride'); updateRide(); keepAwake(true);
+  requestAnimationFrame(() => { fitRide(false); place(0); });
+  requestAnimationFrame(tick);
+}
+function fitRide(animate){
+  if (!R) return;
+  const [x0, y0, x1, y1] = ptsBox(R.pts);
+  rideMV.fit(x0, y0, x1, y1, 55, 1.4, animate ? 450 : 0);
+}
+function place(p){
+  const pt = R.done.getPointAtLength(p * R.len);
+  rideMV.place(R.sc, pt.x, pt.y);
+  R.done.setAttribute('stroke-dasharray', `${p * R.len} 99999`); R.cas.setAttribute('stroke-dasharray', `${p * R.len} 99999`);
+  R.pt = pt;
+  return pt;
+}
+function tick(now){
+  if (!R || cur !== 'ride') return;
+  const dt = Math.min(1, (now - R.last) / 1000); R.last = now;
+  R.secs += dt * TIME_SCALE;
+  if (R.leg === 'ride' || R.leg === 'dock'){
+    const pt = R.done.getPointAtLength(R.m / R.total * R.len);
+    const inSlow = SLOW.some(z => Math.hypot(pt.x - z.x, pt.y - z.y) < z.r);
+    const limit = inSlow ? 10 : 20, left = R.total - R.m;
+    let target = R.throttle ? 30 : 16 + 2.5 * Math.sin(now / 900);       // the rider may ask for more than the limit...
+    if (R.leg === 'dock') target = Math.min(target, 9);                   // rolling the last stretch to the dock
+    if (left < 40) target = Math.min(target, 6 + left / 5);               // slow down before stopping
+    target = Math.min(target, limit);                                     // ...but the tracker never lets the motor exceed it
+    R.speed += (target - R.speed) * (1 - Math.exp(-dt * (R.speed < target ? 2.2 : 4)));
+    R.speed = Math.min(R.speed, limit); R.limit = limit;
+    R.m = Math.min(R.total, R.m + R.speed / 3.6 * dt * TIME_SCALE);
+    if (inSlow && !R.inSlow) banner('Slow zone at GIKI School · the tracker limits you to 10 km/h');
+    if (!inSlow && R.inSlow) banner(null);
+    R.inSlow = inSlow;
+    R.batt = Math.max(5, Math.round(R.batt0 - R.m / (KM_FULL * 10)));   // 446 Wh pack: 1% per ~290 m at campus speed
+    place(R.m / R.total);
+    if (R.m >= R.total - .01){ R.speed = 0; if (R.leg === 'ride') stopped(); else arrive(); }
+  }
+  updateRide();
+  requestAnimationFrame(tick);
+}
+function updateRide(){
+  const units = Math.floor(R.m / 100 + 1e-9);
+  $('fare').textContent = fmt(50 + 8 * units);
+  $('fareSub').textContent = `${(R.m / 1000).toFixed(2)} km ridden · PKR 50 + ${units} × PKR 8`;
+  $('rideTo').textContent = `Scooter ${R.scooter} · ${clock(R.secs)}`;
+  const capped = R.throttle && R.speed > 0 && Math.round(R.speed) >= R.limit;
+  $('speed').textContent = `${Math.round(R.speed)} km/h · limit ${R.limit}${capped ? ' · capped' : ''}`;
+  $('speed').parentElement.style.borderColor = capped ? '#F2C94C' : '';
+  $('batt').textContent = R.batt + '%';
+  if (R.leg === 'ride' && R.pt){                                          // live nearest dock while riding
+    const {dock, m} = nearestDock(R.pt.x, R.pt.y), free = SLOTS - S.scoot[dock.n - 1];
+    $('rideHint').textContent = `Nearest dock: Dock ${dock.n} · ${dock.short} · ${m} m · ${free} free slot${free === 1 ? '' : 's'}`;
+  }
+}
+function banner(msg){
+  if (!msg) return $('banner').classList.remove('on');
+  $('bannerTxt').textContent = msg; $('banner').classList.add('on'); haptic();
+}
+// the rider pulled up at the Tuck shops: not a dock, so the app points to the nearest one with a free slot
+function stopped(){
+  haptic(); banner(null); R.leg = 'stopped';
+  const stop = MAPDATA.routes.tuckPt;
+  const near = DOCKS.filter(k => S.scoot[k.n - 1] < SLOTS).map(k => [k, pathM(MAPDATA.routes[`${RIDE_STOP}-${k.n}`])]).sort((a, b) => a[1] - b[1])[0];
+  R.next = near[0]; R.nextM = Math.round(near[1] / 10) * 10;
+  $('rideHint').innerHTML = `<b style="color:var(--light)">Stopped at ${STOP_NAME}.</b> This isn't a dock, so the ride is still on. Dock ${R.next.n} · ${R.next.short} is ${R.nextM} m away.`;
+  endLabel(`Park at Dock ${R.next.n} · ${R.nextM} m`, true);
+}
+function rideToDock(){
+  const pts = R.pts.concat(MAPDATA.routes[`${RIDE_STOP}-${R.next.n}`].slice(1)), done = R.m;
+  R.leg = 'dock'; R.to = R.next.n;
+  setTrail(pts); R.m = done;
+  place(R.m / R.total);
+  $('rideHint').textContent = `Rolling to Dock ${R.to} · ${DOCKS[R.to - 1].short} · a free slot is waiting`;
+  endLabel('End ride at a dock', false);
+  fitRide(true);
+}
+function arrive(){
+  haptic(); banner(null); R.leg = 'docked'; R.arrived = true;
+  endLabel(`End ride at Dock ${R.to}`, true);
+  $('rideHint').innerHTML = `<b style="color:var(--light)">You're at Dock ${R.to} · ${DOCKS[R.to - 1].short}.</b> Roll the scooter into the free slot.`;
+}
+function endRide(){
+  if (!R) return;
+  if (R.leg === 'stopped') return rideToDock();
+  if (!R.arrived){
+    const at = R.pt || DOCKS[R.from - 1], {dock, m} = nearestDock(at.x, at.y);
+    return toast(`Scooters can only be parked at a dock. Nearest: Dock ${dock.n} · ${dock.short}, about ${m} m.`, 'parking');
+  }
+  $('busyTxt').textContent = 'Locking and charging…'; $('busyOv').classList.add('on');
+  setTimeout(() => { $('busyOv').classList.remove('on'); finishRide(); }, 1200);
+}
+function finishRide(){
+  const m = Math.round(R.m), units = Math.floor(m / 100 + 1e-9), total = 50 + 8 * units;
+  const mins = Math.max(1, Math.round(R.secs / 60));
+  S.bal -= total; S.scoot[R.to - 1]++; S.batt[R.to - 1].push(R.batt);
+  const id = 'R' + (4100 + S.rides.length), now = Date.now();
+  S.rides.unshift({id, ts: now - mins * 6e4, from: R.from, to: R.to, m, fare: total, mins, scooter: R.scooter || 17, rating: 0, path: R.pts});
+  S.tx.unshift({ts: now, type: 'ride', amount: -total, ride: id}); lastRide = id;
+  save();
+  $('rcRoute').textContent = `${DOCKS[R.from - 1].short} → Tuck shops → Dock ${R.to} · ${mins} min`;
+  $('rcDistL').textContent = `Distance ${(m / 1000).toFixed(2)} km (${units} × PKR 8)`;
+  $('rcDist').textContent = fmt(8 * units);
+  $('rcTotal').textContent = fmt(total);
+  const topped = S.prefs.autoTop && S.bal < 100 ? autoTopUp(true) : 0;
+  $('rcPaid').textContent = `Paid from wallet · balance ${fmt(S.bal)}` + (topped ? ` · auto top-up ${fmt(topped)}` : '');
+  if (S.prefs.receipts) setTimeout(() => toast(`Receipt emailed to ${S.profile.email}`, 'mail'), 700);
+  $('rcCo2').textContent = `~${Math.max(5, Math.round(m / 1000 * 60))} g CO₂ saved vs a motorbike`;
+  sel = R.to; R = null; keepAwake(false);
+  go('receipt');
+}
+(function setupThrottle(){
+  const t = $('throttle');
+  const on = e => { e.preventDefault(); if (R && !R.arrived){ R.throttle = true; t.classList.add('held'); haptic();
+    setTimeout(() => { if (R && R.throttle && !R.arrived) toast(`Throttle is full, but the tracker holds the motor at ${R.limit} km/h.`, 'shield-check'); }, 900); } };
+  const off = () => { if (R) R.throttle = false; t.classList.remove('held'); };
+  t.addEventListener('pointerdown', on);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => t.addEventListener(ev, off));
+})();
+
+// ------------------------------------------------------------------ rating
+let stars = 0;
+function openRate(){
+  stars = 0;
+  $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<span data-s="${i}">${I('star-fill', '#F2C94C', 44)}</span>`).join('');
+  $('stars').querySelectorAll('span').forEach(s => s.onclick = () => { stars = +s.dataset.s; haptic();
+    $('stars').querySelectorAll('span').forEach(x => x.classList.toggle('on', +x.dataset.s <= stars)); });
+  $('tags').innerHTML = ['Smooth ride', 'Easy docking', 'Good battery', 'Clean scooter', 'Needs repair'].map(t => `<span class="pill tap" style="font-size:14px">${t}</span>`).join('');
+  $('tags').querySelectorAll('.pill').forEach(p => p.onclick = () => { const on = p.classList.toggle('sel');
+    p.style.background = on ? '#7BE0A4' : ''; p.style.color = on ? '#0B2A1C' : ''; });
+  openSheet('rateSheet');
+}
+function submitRate(){
+  const r = S.rides.find(x => x.id === lastRide); if (r){ r.rating = stars; save(); }
+  closeSheets(); go('home');
+  setTimeout(() => toast(stars ? `Thanks for the ${stars}-star rating!` : 'Thanks for riding GIKI Scoot!', 'leaf'), 300);
+}
+
+// ------------------------------------------------------------------ shared helpers
+const pad2 = n => String(n).padStart(2, '0');
+const tTime = ts => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+function dayLabel(ts){
+  const d = new Date(ts), t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - new Date(d).setHours(0, 0, 0, 0)) / DAY);
+  return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+}
+const rideName = r => `${DOCKS[r.from - 1].short} → ${DOCKS[r.to - 1].short}`;
+function sheet(html){ $('genBody').innerHTML = html; hydrate($('genBody')); openSheet('genSheet'); $('genSheet').scrollTop = 0; }
+function busy(txt, ms, then){ $('busyTxt').textContent = txt; $('busyOv').classList.add('on'); setTimeout(() => { $('busyOv').classList.remove('on'); then(); }, ms); }
+function row(icon, title, sub, right, attrs){
+  return `<div class="row ${attrs && attrs.cls || ''} ${attrs && attrs.on ? 'tap' : ''}" ${attrs && attrs.on ? `onclick="${attrs.on}"` : ''}>
+    <div class="ic">${I(icon, attrs && attrs.color || '#7BE0A4', 19)}</div>
+    <div class="t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${right || ''}</div>`;
+}
+const chev = v => `<div class="v">${v || ''}${I('chevron-right', '#7fa892', 18)}</div>`;
+const sw = key => `<div class="switch ${S.prefs[key] ? 'on' : ''}" onclick="event.stopPropagation();togglePref('${key}', this)"></div>`;
+
+// ------------------------------------------------------------------ activity
+let seg = 'rides';
+function openWallet(){ seg = 'tx'; go('activity'); }
+function renderActivity(anim){
+  $('aBal').textContent = fmt(S.bal);
+  const mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
+  const month = S.rides.filter(r => r.ts >= mStart);
+  const km = month.reduce((a, r) => a + r.m, 0) / 1000, spent = month.reduce((a, r) => a + r.fare, 0);
+  $('aStats').innerHTML = `<div><b>${month.length}</b><span>rides</span></div><div><b>${km.toFixed(1)}</b><span>km</span></div>
+    <div><b>${spent.toLocaleString('en-US')}</b><span>PKR spent</span></div><div><b>${Math.round(km * 60)}</b><span>g CO₂ saved</span></div>`;
+  $('seg').dataset.on = seg;
+  document.querySelectorAll('#seg div').forEach(d => { d.classList.toggle('on', d.dataset.seg === seg);
+    d.onclick = () => { if (seg === d.dataset.seg) return; seg = d.dataset.seg; haptic(); renderActivity(seg === 'tx' ? 1 : -1); }; });
+  const items = seg === 'rides' ? S.rides : S.tx;
+  const after = () => { if (anim === 'enter') stagger([$('activity').children[0], $('activity').children[1], $('seg'), ...$('actList').children]);
+    else if (anim) swapIn($('actList'), anim * 40, 0); };
+  if (!items.length){ $('actList').innerHTML = '<div class="muted" style="padding:30px 0;text-align:center">Nothing here yet</div>'; return after(); }
+  let html = '', lastDay = '', group = [];
+  const flush = () => { if (group.length) html += `<div class="day">${lastDay}</div><div class="list">${group.join('')}</div>`; group = []; };
+  let bal = S.bal;
+  for (const it of items){
+    const dl = dayLabel(it.ts);
+    if (dl !== lastDay){ flush(); lastDay = dl; }
+    if (seg === 'rides'){
+      group.push(row('scooter-electric', rideName(it), `${tTime(it.ts)} · ${(it.m / 1000).toFixed(2)} km · ${it.mins} min`,
+        `<div class="v" style="color:var(--light);font-weight:800">${fmt(it.fare)}${I('chevron-right', '#7fa892', 18)}</div>`, {on: `rideDetail('${it.id}')`}));
+    } else {
+      const r = it.ride && S.rides.find(x => x.id === it.ride);
+      const title = it.type === 'topup' ? (it.method === 'Sign-up bonus' ? 'Sign-up bonus' : `Top-up · ${it.method}`) : `Ride · ${r ? rideName(r) : ''}`;
+      group.push(row(it.type === 'topup' ? 'wallet' : 'scooter-electric', title, `${tTime(it.ts)} · balance ${fmt(bal)}`,
+        `<div class="v" style="font-weight:800;color:${it.amount > 0 ? 'var(--accent)' : 'var(--light)'}">${it.amount > 0 ? '+ ' : '− '}${fmt(Math.abs(it.amount))}</div>`,
+        r ? {on: `rideDetail('${r.id}')`} : null));
+      bal -= it.amount;
+    }
+  }
+  flush();
+  $('actList').innerHTML = html;
+  after();
+}
+function miniMap(r){                  // the path actually ridden (new rides store it); older rides use the dock-to-dock road route
+  const a = r.from, b = r.to, pts = r.path || routePts(a, b) || [[DOCKS[a-1].x, DOCKS[a-1].y], [DOCKS[b-1].x, DOCKS[b-1].y]];
+  const [x0, y0, x1, y1] = ptsBox(pts), W = 360, H = 170;
+  let w = x1 - x0 + 240, h = y1 - y0 + 140;
+  if (w / h < W / H) w = h * W / H; else h = w * H / W;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, k = w / W, d = smooth(pts);
+  const pin = (dk, fill) => `<g transform="translate(${DOCKS[dk-1].x},${DOCKS[dk-1].y}) scale(${k})"><circle r="13" fill="${fill}" stroke="#F4FAF6" stroke-width="3"/><text y="5" text-anchor="middle" font-size="14" font-weight="900" fill="${fill === '#7BE0A4' ? '#0B2A1C' : '#F4FAF6'}" font-family="Roboto,sans-serif">${dk}</text></g>`;
+  return `<div class="minimap"><svg viewBox="${cx - w / 2} ${cy - h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice">${campus()}
+    <path d="${d}" fill="none" stroke="#0A2619" stroke-width="${10 * k}" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#7BE0A4" stroke-width="${6 * k}" stroke-linecap="round" stroke-linejoin="round"/>${pin(a, '#1F7A4D')}${pin(b, '#7BE0A4')}</svg></div>`;
+}
+function rideDetail(id){
+  const r = S.rides.find(x => x.id === id); if (!r) return;
+  const units = Math.floor(r.m / 100 + 1e-9), d = new Date(r.ts);
+  sheet(`<div class="between" style="margin-bottom:12px"><div><div class="h" style="font-size:22px">${rideName(r)}</div>
+      <div class="muted" style="font-size:14px">${dayLabel(r.ts)}, ${tTime(r.ts)} – ${tTime(r.ts + r.mins * 6e4)} · ride ${r.id}</div></div>
+      <div class="h mint" style="font-size:24px">${fmt(r.fare)}</div></div>
+    ${miniMap(r)}
+    <div class="list" style="margin-top:14px">
+      ${row('map-pin', 'From Dock ' + r.from, DOCKS[r.from - 1].name)}
+      ${row('flag', 'To Dock ' + r.to, DOCKS[r.to - 1].name)}
+      ${row('scooter-electric', 'Scooter ' + r.scooter, `${(r.m / 1000).toFixed(2)} km · ${r.mins} min · top speed 20 km/h`)}
+      ${row('receipt', 'Fare', `Unlock PKR 50 + ${units} × PKR 8 · paid from wallet`, `<div class="v" style="color:var(--light);font-weight:800">${fmt(r.fare)}</div>`)}
+      ${row('leaf', `~${Math.max(5, Math.round(r.m / 1000 * 60))} g CO₂ saved`, 'Compared with the same trip on a motorbike')}
+      ${row('star-fill', 'Your rating', r.rating ? '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : 'Not rated')}
+    </div>
+    <div class="btnrow" style="margin-top:16px">
+      <button class="btn ghost tap" style="height:52px;font-size:16px" onclick="reportIssue(${r.scooter})">${I('flag', '#F4FAF6', 18)} Report an issue</button>
+      <button class="btn tap" style="height:52px;font-size:16px" onclick="closeSheets();toast('Receipt sent to ${S.profile.email}', 'mail')">${I('mail', '#0B2A1C', 18)} Email receipt</button>
+    </div>`);
+}
+let topAmt = 500, topVia = null;
+function openTopUp(){
+  topVia = (S.methods.find(m => m.def) || S.methods[0]).name;
+  const draw = () => sheet(`<div class="h" style="font-size:22px">Top up wallet</div>
+    <div class="muted" style="font-size:14px;margin-top:3px">Balance ${fmt(S.bal)}</div>
+    <div class="section" style="margin-top:18px">Amount</div>
+    <div class="choice">${[200, 500, 1000, 2000].map(a => `<span class="pill tap ${a === topAmt ? 'sel' : ''}" style="font-size:16px;padding:10px 16px" onclick="topAmt=${a};openTopUp.d()">PKR ${a.toLocaleString('en-US')}</span>`).join('')}</div>
+    <div class="section">Pay with</div>
+    <div class="list">${S.methods.map(m => row('credit-card', m.name, m.num, m.name === topVia ? `<div class="v">${I('check', '#7BE0A4', 22)}</div>` : '', {on: `topVia='${m.name}';openTopUp.d()`})).join('')}</div>
+    <button class="btn tap" style="margin-top:18px" onclick="closeSheets();topUp(topVia, topAmt)">Top up ${fmt(topAmt)}</button>
+    <div class="muted" style="font-size:12px;text-align:center;margin-top:10px">Demo: no money is charged</div>`);
+  openTopUp.d = draw; draw();
+}
+function autoTopUp(quiet){
+  const via = (S.methods.find(m => m.def) || S.methods[0]).name, amount = 500;
+  S.bal += amount; S.tx.unshift({ts: Date.now(), type: 'topup', amount, method: via + ' (auto)'}); save();
+  if (!quiet) toast(`Auto top-up: ${fmt(amount)} added from ${via}`, 'refresh');
+  return amount;
+}
+// screen stays on during a ride (Android flag, or the browser's wake lock)
+let wake = null;
+function keepAwake(on){
+  try { if (window.Android && Android.keepAwake) return Android.keepAwake(on); } catch (e) {}
+  try { if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => wake = l).catch(() => {}); else if (wake){ wake.release(); wake = null; } } catch (e) {}
+}
+function topUp(via, amount){
+  amount = amount || 500;
+  busy(`Connecting to ${via}…`, 1000, () => {
+    S.bal += amount; S.tx.unshift({ts: Date.now(), type: 'topup', amount, method: via}); save(); haptic();
+    toast(`${fmt(amount)} added from ${via} (demo). Balance ${fmt(S.bal)}`, 'wallet');
+    if (cur === 'activity') renderActivity();
+    $('rcPaid').textContent = `Paid from wallet · balance ${fmt(S.bal)}`;
+  });
+}
+
+// ------------------------------------------------------------------ account
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = n => n.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+function renderAccount(anim){
+  const P = S.profile, km = S.rides.reduce((a, r) => a + r.m, 0) / 1000, spent = S.rides.reduce((a, r) => a + r.fare, 0);
+  const def = S.methods.find(m => m.def) || S.methods[0];
+  $('accBody').innerHTML = `
+  <div class="card" style="margin-top:14px">
+    <div style="display:flex;gap:15px;align-items:center">
+      <div class="avatar">${esc(initials(P.name))}</div>
+      <div style="min-width:0"><div class="h" style="font-size:22px">${esc(P.name)}</div>
+        <div class="muted" style="font-size:14px">${P.faculty} · Batch ${P.batch} · Reg. ${P.reg}</div>
+        <div class="badge" style="margin-top:6px">${I('shield-check', '#7BE0A4', 14)} Verified GIKI student</div></div>
+    </div>
+    <div class="stats"><div><b>${S.rides.length}</b><span>rides</span></div><div><b>${km.toFixed(1)}</b><span>km</span></div>
+      <div><b>${(km * 0.06).toFixed(1)}</b><span>kg CO₂</span></div><div><b>${spent.toLocaleString('en-US')}</b><span>PKR spent</span></div></div>
+  </div>
+  <div class="section">Personal details</div>
+  <div class="list">
+    ${row('mail', 'GIKI email', P.email)}
+    ${row('phone', 'Phone', esc(P.phone), chev(), {on: 'editProfile()'})}
+    ${row('building-community', 'Hostel', esc(P.hostel), chev(), {on: 'editProfile()'})}
+    ${row('sos', 'Emergency contact', esc(P.emergency), chev(), {on: 'editEmergency()'})}
+  </div>
+  <div class="section">Wallet & payments</div>
+  <div class="list">
+    ${row('wallet', 'Wallet balance', fmt(S.bal), chev('Top up'), {on: 'openTopUp()'})}
+    ${row('credit-card', 'Payment methods', `${def.name} (default) · ${S.methods.length} linked`, chev(), {on: 'openMethods()'})}
+    ${row('refresh', 'Auto top-up', `Add PKR 500 from ${def.name} when balance falls below PKR 100`, sw('autoTop'))}
+    ${row('receipt', 'Transaction history', 'Rides, top-ups and refunds', chev(), {on: "seg='tx';go('activity')"})}
+  </div>
+  <div class="section">Ride preferences</div>
+  <div class="list">
+    ${row('parking', 'Home dock', `Dock ${S.prefs.prefDock} · ${DOCKS[S.prefs.prefDock - 1].name}`, chev(), {on: 'pickHomeDock()'})}
+    ${row('bell', 'Dock alerts', 'Tell me when my dock is nearly empty or full', sw('dockAlerts'))}
+    ${row('helmet', 'Helmet reminder', 'Shown when a scooter unlocks', sw('helmet'))}
+    ${row('device-mobile-vibration', 'Haptic feedback', 'Vibrate on unlock, arrival and alerts', sw('haptics'))}
+    ${row('mail', 'Email receipts', 'Send a receipt after every ride', sw('receipts'))}
+    ${row('speakerphone', 'News and offers', 'Campus events and free-ride days', sw('promos'))}
+  </div>
+  <div class="section">Safety & support</div>
+  <div class="list">
+    ${row('file-text', 'Ride rules', '20 km/h, dock-only parking, no-go zones', chev(), {on: 'showRules()'})}
+    ${row('flag', 'Report a scooter', 'Damage, flat tyre, low battery', chev(), {on: 'reportIssue()'})}
+    ${row('help-circle', 'Help centre', 'Answers to common questions', chev(), {on: 'showHelp()'})}
+    ${row('lifebuoy', 'Contact support', 'scoot@giki.edu.pk · 9 am – 9 pm', chev(), {on: "toast('Support chat opens here in the full app (demo).', 'lifebuoy')"})}
+  </div>
+  <div class="section">App</div>
+  <div class="list">
+    ${row('palette', 'Appearance', S.prefs.theme === 'system' ? `Following your phone · ${THEME} now` : `${THEMES[S.prefs.theme]} mode`)}
+    <div class="themes" style="border-top:0">${Object.entries(THEMES).map(([k, label]) => `<div class="th ${k === S.prefs.theme ? 'on' : ''}" onclick="setTheme('${k}', event)"><i class="pv ${k}"></i>${label}</div>`).join('')}</div>
+    ${row('aspect-ratio', 'Display size', SCR ? screenLine() : '', chev(SIZES[S.prefs.display || 'auto'][0]), {on: 'openDisplay()'})}
+    ${row('world', 'Language', null, chev('English'), {on: "toast('Urdu is coming in the next version.', 'world')"})}
+    ${row('file-text', 'Terms & privacy', 'Location is used only during a ride', chev(), {on: 'showTerms()'})}
+    ${row('refresh', 'Reset demo data', 'Wallet, docks and history back to the start', chev(), {on: 'resetDemo()'})}
+    ${row('logout', 'Log out', null, '', {on: 'confirmLogout()', cls: 'danger', color: '#FF9C92'})}
+  </div>
+  <div class="muted" style="text-align:center;font-size:12px;margin:22px 0 6px;line-height:1.6">GIKI Scoot 1.0 (demo) · member since ${P.since}<br>MS-131 project · no real payments or scooters</div>`;
+  if (anim) stagger([$('account').firstElementChild, ...$('accBody').children]);
+}
+function openDisplay(){
+  const s = SCR, k = S.prefs.display || 'auto';
+  sheet(`<div class="h" style="font-size:22px">Display size</div>
+    <div class="muted" style="font-size:14px;margin-top:4px;line-height:1.45">The app measures your screen when it opens and every time it changes (rotating, split screen, unfolding) and scales itself to fit. Pick a size if you want everything bigger or smaller.</div>
+    <div class="list" style="margin-top:14px">${Object.entries(SIZES).map(([key, [label, f]]) => row('text-size', label,
+      key === 'auto' ? 'Fitted to this screen' : `${Math.round(f * 100)}% of the fitted size`, key === k ? `<div class="v">${I('check', '#7BE0A4', 22)}</div>` : '', {on: `setDisplay('${key}')`})).join('')}</div>
+    <div class="section">This screen</div>
+    <div class="list">
+      ${row('aspect-ratio', 'Screen size', `${Math.round(s.w)} × ${Math.round(s.h)} dp${s.model ? ' · ' + esc(s.model) : ''}`)}
+      ${row('device-mobile', 'Detected as', `${cap(s.cls)} · ${s.land ? 'landscape' : 'portrait'} · ${s.wide ? 'side-panel layout' : 'phone layout'}`)}
+      ${row('zoom-in', 'UI scale ' + Math.round(s.k * 100) + '%', `Layout ${Math.round(s.lw)} × ${Math.round(s.lh)} · density ${(+s.density).toFixed(2)}x${s.font > 1 ? ' · large font' : ''}`)}
+    </div>`);
+}
+function setDisplay(key){ S.prefs.display = key; save(); haptic(); applyScreen(); openDisplay(); }
+function togglePref(key, el){ S.prefs[key] = !S.prefs[key]; el.classList.toggle('on', S.prefs[key]); save(); haptic(); }
+function editProfile(){
+  const P = S.profile;
+  sheet(`<div class="h" style="font-size:22px">Edit profile</div>
+    <div class="field"><label>Full name</label><input id="fName" value="${esc(P.name)}" maxlength="40"></div>
+    <div class="field"><label>Phone</label><input id="fPhone" value="${esc(P.phone)}" inputmode="tel" maxlength="20"></div>
+    <div class="field"><label>Hostel</label><select id="fHostel">${['Hostel 1','Hostel 2','Hostel 3','Hostel 4','Hostel 5','Hostel 6','Hostel 7','Hostel 8','Hostel 9','Hostel 10','Hostel 11','Hostel 12','New Girls Hostel','Day scholar'].map(h => `<option ${h === P.hostel ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+    <div class="field"><label>GIKI email (verified)</label><input value="${P.email}" disabled style="opacity:.6"></div>
+    <button class="btn tap" style="margin-top:20px" onclick="saveProfile()">Save changes</button>`);
+}
+function saveProfile(){
+  const n = $('fName').value.trim(); if (!n) return toast('Please enter your name.', 'pencil');
+  Object.assign(S.profile, {name: n, phone: $('fPhone').value.trim(), hostel: $('fHostel').value}); save();
+  closeSheets(); renderAccount(); toast('Profile updated', 'check');
+}
+function editEmergency(){
+  sheet(`<div class="h" style="font-size:22px">Emergency contact</div>
+    <div class="muted" style="font-size:14px;margin-top:4px;line-height:1.45">Campus security and this person are alerted if a crash is detected during your ride.</div>
+    <div class="field"><label>Name and phone</label><input id="fEm" value="${esc(S.profile.emergency)}" maxlength="50"></div>
+    <button class="btn tap" style="margin-top:20px" onclick="S.profile.emergency=$('fEm').value.trim()||S.profile.emergency;save();closeSheets();renderAccount();toast('Emergency contact saved','check')">Save</button>`);
+}
+function openMethods(){
+  sheet(`<div class="h" style="font-size:22px">Payment methods</div>
+    <div class="muted" style="font-size:14px;margin:4px 0 14px">Tap a method to make it your default</div>
+    <div class="list">${S.methods.map((m, i) => row('credit-card', m.name, m.num, m.def ? '<span class="badge">Default</span>' : '', {on: `setDefault(${i})`})).join('')}</div>
+    <button class="btn ghost tap" style="margin-top:16px" onclick="toast('Linking a new account opens JazzCash or Easypaisa in the full app (demo).', 'credit-card')">${I('plus', '#F4FAF6', 18)} Add payment method</button>`);
+}
+function setDefault(i){ S.methods.forEach((m, j) => m.def = i === j); save(); haptic(); openMethods(); renderAccount(); }
+function pickHomeDock(){
+  sheet(`<div class="h" style="font-size:22px">Home dock</div>
+    <div class="muted" style="font-size:14px;margin:4px 0 14px">The map opens on this dock</div>
+    <div class="list">${DOCKS.map(d => row('parking', `Dock ${d.n} · ${d.short}`, d.name, d.n === S.prefs.prefDock ? `<div class="v">${I('check', '#7BE0A4', 22)}</div>` : '', {on: `S.prefs.prefDock=${d.n};sel=${d.n};save();closeSheets();renderAccount()`})).join('')}</div>`);
+}
+function showRules(){
+  sheet(`<div class="h" style="font-size:22px">Ride rules</div>
+    <div class="list" style="margin-top:14px">
+      ${row('gauge', '20 km/h top speed', '10 km/h in the GIKI School slow zone. The tracker enforces it.')}
+      ${row('parking', 'Start and end at a dock', 'Rides end in a dock slot, where the scooter locks and starts charging.')}
+      ${row('map-pin-off', 'No-go zones', 'Hostels and staff housing. Scooters stop at the edge.')}
+      ${row('calendar-event', 'Society-only areas', 'Faculty Club and helipad road, only during booked events.')}
+      ${row('users', 'One rider per scooter', 'No passengers, no bags on the footboard.')}
+      ${row('shield-check', 'Wear the helmet', 'One hangs at every dock slot. Stand with both feet on the deck.')}
+    </div>`);
+}
+function showHelp(){
+  const q = [['How is my fare calculated?', 'PKR 50 to unlock plus PKR 8 for every full 100 m you ride. Waiting at a red light or standing still costs nothing.'],
+    ['Why can’t I go faster than 20 km/h?', 'Every scooter has a GPS and 4G tracker that sets the motor’s top speed: 20 km/h on campus and 10 km/h near GIKI School.'],
+    ['Do I have to pick a destination?', 'No. Unlock a scooter and ride wherever you need. The app tracks the distance and shows the nearest dock and its free slots the whole time; end the ride at any dock.'],
+    ['I was charged for a ride I didn’t take', 'Open Activity, tap the ride and choose Report an issue. Refunds go back to your wallet within a day.'],
+    ['How do I top up?', 'Activity → Top up, then choose JazzCash, Easypaisa or RAAST.'],
+    ['Which scooters are these?', 'Xiaomi Electric Scooter 4 Pro standing kick scooters, sold and serviced in Pakistan. A full charge covers about 29 km on campus, and every dock slot has a charger, so scooters charge whenever they are parked.']];
+  sheet(`<div class="h" style="font-size:22px;margin-bottom:14px">Help centre</div>${q.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}`);
+}
+function showTerms(){
+  sheet(`<div class="h" style="font-size:22px">Terms & privacy</div>
+    <div class="muted" style="font-size:14px;line-height:1.6;margin-top:10px">GIKI Scoot is available to GIKI students, faculty and staff with a verified campus email. Your location is collected only while a ride is active, to bill the distance, keep you inside the campus geofence and find the scooter afterwards. Ride history is kept for 12 months. Payments are processed by JazzCash, Easypaisa or RAAST; GIKI Scoot never stores your PIN.<br><br>This is a demo app for an MS-131 project: no data leaves this phone.</div>`);
+}
+function reportIssue(sc){
+  let picked = new Set();
+  sheet(`<div class="h" style="font-size:22px">Report a scooter</div>
+    <div class="field"><label>Scooter number</label><input id="fSc" inputmode="numeric" value="${sc || ''}" placeholder="e.g. 17" maxlength="3"></div>
+    <div class="section" style="margin-top:16px">What's wrong?</div>
+    <div class="choice" id="issues">${['Flat tyre', 'Brakes', 'Low battery', 'Broken light', 'QR code damaged', 'Dirty', 'Other'].map(t => `<span class="pill tap" style="font-size:14px">${t}</span>`).join('')}</div>
+    <button class="btn tap" style="margin-top:20px" id="sendRep">Send report</button>`);
+  $('issues').querySelectorAll('.pill').forEach(p => p.onclick = () => p.classList.toggle('sel'));
+  $('sendRep').onclick = () => {
+    if (!$('issues').querySelector('.sel')) return toast('Pick at least one problem.', 'flag');
+    closeSheets(); toast(`Thanks! The ops team will check scooter ${$('fSc').value || ''} today.`, 'check');
+  };
+}
+function confirmLogout(){
+  sheet(`<div style="text-align:center"><div class="h" style="font-size:22px">Log out of GIKI Scoot?</div>
+    <div class="muted" style="font-size:14px;margin-top:6px">Your rides and wallet stay saved to your GIKI account.</div>
+    <div class="btnrow" style="margin-top:20px"><button class="btn ghost tap" style="height:52px;font-size:17px" onclick="closeSheets()">Cancel</button>
+    <button class="btn red tap" style="height:52px;font-size:17px" onclick="logout()">${I('logout', 'currentColor', 20)} Log out</button></div></div>`);
+}
+function logout(){
+  closeSheets(); haptic();
+  busy('Logging out…', 700, () => {
+    S.welcomed = false; save(); sel = S.prefs.prefDock || 1;
+    go('welcome'); toast(`Logged out. See you soon, ${S.profile.name.split(' ')[0]}!`, 'logout');
+  });
+}
+function resetDemo(){
+  S = DEFAULT(); S.welcomed = true; save(); sel = 1;
+  if (cur === 'account') renderAccount();
+  toast('Demo reset: wallet, docks and rides are back to the start.', 'refresh');
+}
+
+// ------------------------------------------------------------------ back button (called from Android)
+window.appBack = function(){
+  if (document.querySelector('.sheet.on')){ closeSheets(); return true; }
+  if (cur === 'ride'){ toast('End the ride at a dock first.', 'parking'); return true; }
+  if (cur === 'scan'){ stopScan(); go('home'); return true; }
+  if (cur === 'activity' || cur === 'account' || cur === 'receipt'){ go('home'); return true; }
+  if (Date.now() - (appBack.last || 0) < 2000) return false;
+  appBack.last = Date.now(); toast('Press back again to exit', 'arrow-left'); return true;
+};
+
+// ------------------------------------------------------------------ boot
+applyTheme(false);
+applyScreen();
+addEventListener('resize', onScreenChange);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => window.onSystemTheme());
+window.onScreenChange = onScreenChange;                     // also called by the Android app when the window size changes
+if (screen.orientation) screen.orientation.addEventListener('change', onScreenChange);
+hydrate();
+$('splashIcon').innerHTML = I('scooter-electric', '#0B2A1C', 66);
+themeBtn();
+homeMV = new MapView($('homeMap'), {onTap: mapTap, onDock: selectDock});
+rideMV = new MapView($('rideMap'), {onTap: mapTap});
+watchPanel(homeMV, $('homePanel'), $('homeCtl'), 80);
+watchPanel(rideMV, $('ridePanel'), $('rideCtl'), 64);
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { haptic(); if (t.dataset.t === 'activity') seg = 'rides'; go(t.dataset.t); });
+sel = S.prefs.prefDock || 1;
+renderHome();
+setTimeout(() => {
+  go(S.welcomed ? 'home' : 'welcome');
+  const h = S.prefs.prefDock || 1, n = S.scoot[h - 1];
+  if (S.welcomed && S.prefs.dockAlerts && n <= 1) setTimeout(() => toast(`Dock alert: your home dock (Dock ${h} · ${DOCKS[h - 1].short}) has ${n ? 'only 1 scooter' : 'no scooters'} left.`, 'bell'), 900);
+}, 1300);
+</script>
+</body>
+</html>
